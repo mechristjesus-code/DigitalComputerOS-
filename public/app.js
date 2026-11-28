@@ -75,7 +75,7 @@ async function refresh() {
   if (refreshInFlight || !sessionStorage.getItem('dc_access_token')) return;
   refreshInFlight = true;
   try {
-    const { system, processes, services, activity } = await api('/api/state');
+    const [{ system, processes, services, activity }, runtime] = await Promise.all([api('/api/state'), api('/api/status')]);
     $('#cpu-value').textContent = system.cpu.toFixed(1); $('#cpu-meter').style.width = `${system.cpu}%`; $('#memory-value').textContent = system.memory; $('#memory-meter').style.width = `${system.memory}%`; $('#memory-used').textContent = `${Math.round(system.memory * 5.12)} MB`; $('#uptime').textContent = `UP ${formatUptime(system.uptimeSeconds)}`; $('#storage-value').textContent = `${(system.storageUsed / 1024).toFixed(1)} KB`; $('#file-count').textContent = system.fileCount;
     const processFilter = ($('#process-filter')?.value || '').trim().toLowerCase();
     const visibleProcesses = processFilter ? processes.filter((p) => `${p.id} ${p.name}`.toLowerCase().includes(processFilter)) : processes;
@@ -85,6 +85,7 @@ async function refresh() {
     const activityFilter = $('#activity-filter')?.value || 'all';
     const visibleActivity = activity.filter((item) => activityFilter === 'all' || item.type === activityFilter).slice(0, 5);
     $('#activity-list').innerHTML = visibleActivity.map((item) => `<div class="activity-row"><span class="activity-time">${new Date(item.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span><i class="activity-line"></i><span class="activity-text">${esc(item.text)}</span></div>`).join('') || '<span class="dialog-status">No activity matches this filter.</span>';
+    $('#runtime-status').textContent = `${runtime.nodeSupported ? 'Node supported' : 'Node unsupported'} · ${runtime.host}:${runtime.port} · PID ${runtime.pid} · ${runtime.loopbackOnly ? 'loopback-only' : 'review public binding'}${runtime.warnings.length ? ` · ${runtime.warnings.length} warning${runtime.warnings.length === 1 ? '' : 's'}` : ''}`;
   } catch (error) { if (!$('#access-gate').hidden) unlock(); else toast(error.message); } finally { refreshInFlight = false; }
 }
 function showDialog(title, text) { $('#dialog-title').textContent = title; $('#dialog-body').textContent = text; $('#app-dialog').showModal(); }
@@ -153,9 +154,12 @@ $('#backup-import').addEventListener('change', async (event) => {
   try {
     if (workspaceBusy) return;
     if (file.size > 100_000) throw new Error('Backup must fit the current 100 KB server request limit.');
-    if (!confirm(`Restore this backup? It replaces the current virtual workspace.${isDirty(editor) ? ' Unsaved edits will be lost.' : ''}`)) return;
+    const backup = JSON.parse(await file.text());
+    const preview = await api('/api/backup/preview', { method: 'POST', body: JSON.stringify(backup) });
+    const migrationNote = preview.migration === 'none' ? 'No migration required.' : `Migration: ${preview.migration}.`;
+    if (!confirm(`Restore ${preview.fileCount} files and ${preview.processCount} processes (${preview.bytes} bytes)? ${migrationNote} This replaces the current virtual workspace.${isDirty(editor) ? ' Unsaved edits will be lost.' : ''}`)) return;
     workspaceBusy = true; started = true; updateEditorControls();
-    await api('/api/backup', { method: 'POST', body: JSON.stringify(JSON.parse(await file.text())) });
+    await api('/api/backup', { method: 'POST', body: JSON.stringify(backup) });
     displayEditor(emptyEditor()); await refresh(); await renderFiles(); toast('Backup restored');
   } catch (e) { toast(e.message); }
   finally { event.target.value = ''; if (started) { workspaceBusy = false; updateEditorControls(); } }

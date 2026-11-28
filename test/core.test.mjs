@@ -4,6 +4,7 @@ import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { getRuntimeDiagnostics } from '../lib/runtime-diagnostics.mjs';
 
 const original = process.cwd();
 const temp = await mkdtemp(path.join(os.tmpdir(), 'dcos-test-'));
@@ -36,7 +37,18 @@ test('capability manifest is explicit, bounded, and shared with the snapshot', a
   const snapshot = await core.getSnapshot();
   const manifest = await core.getCapabilities();
   assert.deepEqual(manifest, { mode: 'simulated', capabilities: snapshot.capabilities });
-  assert.deepEqual(manifest.capabilities, ['virtual-files', 'safe-terminal', 'process-simulator', 'backup-export', 'read-only-assistant']);
+  assert.deepEqual(manifest.capabilities, ['virtual-files', 'safe-terminal', 'process-simulator', 'backup-export', 'read-only-assistant', 'backup-restore-preview', 'runtime-diagnostics']);
+});
+test('runtime diagnostics distinguish safe loopback and unsafe public bindings', () => {
+  const safe = getRuntimeDiagnostics({ host: '127.0.0.1', port: 3000, nodeVersion: '22.1.0', platform: 'linux' });
+  assert.equal(safe.safeBinding, true);
+  assert.deepEqual(safe.warnings, []);
+  const unsafe = getRuntimeDiagnostics({ host: '0.0.0.0', port: 0, nodeVersion: '18.19.0', platform: 'android' });
+  assert.equal(unsafe.safeBinding, false);
+  assert.equal(unsafe.nodeSupported, false);
+  assert.equal(unsafe.loopbackOnly, false);
+  assert.equal(unsafe.validPort, false);
+  assert.equal(unsafe.warnings.length, 3);
 });
 test('safe command interpreter supports help/status/list and rejects shell syntax', async () => {
   assert.match((await core.runSafeCommand('help')).output, /Approved commands/);
@@ -58,11 +70,22 @@ test('process catalog and backup import/export', async () => {
   await core.controlProcess('notes', 'launch');
   assert.ok((await core.getSnapshot()).processes.some((p) => p.id === 'notes' && p.status === 'running'));
   const backup = await core.exportBackup();
+  assert.equal(backup.schemaVersion, 2);
   await core.writeVirtualFile('/projects/change.txt', 'data');
   const result = await core.importBackup(backup);
   assert.equal(result.restored, true);
+  assert.equal(result.migration, 'none');
   assert.ok(!(await core.listFiles()).some((f) => f.path === '/projects/change.txt'));
   await assert.rejects(core.importBackup({ product: 'other' }), /not recognized/);
+});
+test('backup preview validates and reports legacy migration without changing state', async () => {
+  const before = await diskState();
+  const legacy = clone(baseline);
+  legacy.schemaVersion = 1;
+  delete legacy.state.fileMetadata;
+  const preview = await core.previewBackup(legacy);
+  assert.deepEqual(preview, { valid: true, sourceSchemaVersion: 1, targetSchemaVersion: 2, migration: 'schema-1-to-schema-2', fileCount: 2, processCount: 4, bytes: Buffer.byteLength(legacy.state.files['/readme.txt']) + Buffer.byteLength(legacy.state.files['/projects/welcome.md']), warnings: ['Legacy schema 1 backup migrated; unknown file timestamps remain null.'] });
+  assert.equal(await diskState(), before);
 });
 test('rename moves content and metadata atomically without changing file count or storage size', async () => {
   const source = '/projects/rename.md';
@@ -139,15 +162,16 @@ test('list/read/write expose consistent byte size, content type, and actual modi
 });
 test('legacy schema-1 backups remain compatible and unknown timestamps stay null through reads and rename', async () => {
   const legacy = backupWithFiles({ '/legacy.md': '# old notes', '/readme.txt': 'legacy readme' });
+  legacy.schemaVersion = 1;
   const restored = await core.importBackup(legacy);
-  assert.deepEqual(restored, { restored: true, fileCount: 2 });
+  assert.deepEqual(restored, { restored: true, fileCount: 2, migration: 'schema-1-to-schema-2', warnings: ['Legacy schema 1 backup migrated; unknown file timestamps remain null.'] });
   const file = await core.readVirtualFile('/legacy.md');
   assert.equal(file.modifiedAt, null);
   assert.equal(file.type, 'text/markdown');
   const renamed = await core.renameVirtualFile('/legacy.md', '/moved.md');
   assert.equal(renamed.modifiedAt, null);
   const exported = await core.exportBackup();
-  assert.equal(exported.schemaVersion, 1);
+  assert.equal(exported.schemaVersion, 2);
   assert.equal(exported.state.schemaVersion, 1);
   assert.deepEqual(exported.state.fileMetadata['/moved.md'], { modifiedAt: null, type: 'text/markdown' });
   await core.importBackup(exported);

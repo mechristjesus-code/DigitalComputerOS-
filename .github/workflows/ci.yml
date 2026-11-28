@@ -21,6 +21,8 @@ jobs:
         run: |
           node --check server.mjs
           node --check lib/computer-core.mjs
+          node --check lib/runtime-diagnostics.mjs
+          node --check scripts/diagnose.mjs
           node --check public/app.js
           node --check public/workspace-editor.js
       - name: Run simulator unit tests

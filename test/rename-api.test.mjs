@@ -27,7 +27,7 @@ async function request(endpoint, { method = 'GET', data, authenticated = true, r
     method, headers, body: rawBody ?? (data === undefined ? undefined : JSON.stringify(data)),
     signal: AbortSignal.timeout(3000),
   });
-  return { status: response.status, body: await response.json() };
+  return { status: response.status, body: await response.json(), retryAfter: response.headers.get('retry-after') };
 }
 
 test.before(async () => {
@@ -89,6 +89,42 @@ test('health and authenticated capabilities expose the same safe manifest', asyn
   assert.equal(capabilities.status, 200);
   assert.deepEqual(health.body.capabilities, capabilities.body.capabilities);
   assert.equal(capabilities.body.mode, 'simulated');
+});
+test('status and diagnostics expose safe runtime metadata only', async () => {
+  const status = await request('/api/status');
+  const diagnostics = await request('/api/diagnostics');
+  assert.equal(status.status, 200);
+  assert.equal(diagnostics.status, 200);
+  assert.equal(status.body.mode, 'simulated');
+  assert.equal(status.body.host, '127.0.0.1');
+  assert.equal(status.body.loopbackOnly, true);
+  assert.equal(typeof status.body.pid, 'number');
+  assert.equal(typeof status.body.startedAt, 'string');
+  assert.equal(Object.hasOwn(status.body, 'deviceToken'), false);
+  assert.equal(Object.hasOwn(status.body, 'environment'), false);
+  assert.deepEqual(status.body.warnings, diagnostics.body.warnings);
+});
+test('backup preview is authenticated, non-mutating, and reports schema migration', async () => {
+  const backup = (await request('/api/backup')).body;
+  backup.schemaVersion = 1;
+  delete backup.state.fileMetadata;
+  const before = (await request('/api/backup')).body.state;
+  const preview = await request('/api/backup/preview', { method: 'POST', data: backup });
+  assert.equal(preview.status, 200);
+  assert.equal(preview.body.migration, 'schema-1-to-schema-2');
+  assert.equal(preview.body.fileCount, Object.keys(backup.state.files).length);
+  assert.deepEqual((await request('/api/backup')).body.state, before);
+});
+test('request-size limits and login throttling return bounded errors', async () => {
+  const oversized = await request('/api/auth/login', { method: 'POST', rawBody: JSON.stringify({ token: 'x'.repeat(100_001) }), authenticated: false });
+  assert.equal(oversized.status, 413);
+  let throttled;
+  for (let attempt = 0; attempt < 9; attempt += 1) {
+    throttled = await request('/api/auth/login', { method: 'POST', data: { token: `wrong-${attempt}` }, authenticated: false });
+  }
+  assert.equal(throttled.status, 429);
+  assert.match(throttled.body.error, /Too many unlock attempts/);
+  assert.ok(Number(throttled.retryAfter) > 0);
 });
 test('authenticated rename API returns metadata and preserves saved content and workspace count', async () => {
   const content = '# Renamed via API\nUnicode: café\n';

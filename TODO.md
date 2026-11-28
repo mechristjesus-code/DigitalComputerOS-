@@ -25,8 +25,8 @@
 - [x] File type and modification metadata with honest null fallback for legacy files.
 - [x] Unsaved-edit tracking, discard action and edit-loss confirmation.
 - [x] Serialized state mutations plus authenticated rename route tests.
-- [ ] Complete HTTP integration harness (login throttling, request limits, shutdown).
+- [x] Complete HTTP integration harness (login throttling, request limits, shutdown).
 - [x] Shared capability manifest and authenticated capability endpoint.
 - [x] Bounded activity filtering for file, process, and system events.
-- [ ] Versioned backup migrations and portability diagnostics.
+- [x] Versioned backup migrations, dry-run restore preview, and portability diagnostics.
 - [x] Codespaces, Copilot, Dependabot, CodeQL, issue forms, PR templates, safe labeler, and release automation.

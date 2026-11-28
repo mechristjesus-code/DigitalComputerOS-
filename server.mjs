@@ -3,7 +3,8 @@ import path from 'node:path';
 import { readFile, stat, mkdir, writeFile } from 'node:fs/promises';
 import { randomBytes, timingSafeEqual, createHmac } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { getSnapshot, getCapabilities, controlProcess, runSafeCommand, listFiles, readVirtualFile, writeVirtualFile, renameVirtualFile, deleteVirtualFile, exportBackup, importBackup } from './lib/computer-core.mjs';
+import { getSnapshot, getCapabilities, controlProcess, runSafeCommand, listFiles, readVirtualFile, writeVirtualFile, renameVirtualFile, deleteVirtualFile, exportBackup, previewBackup, importBackup } from './lib/computer-core.mjs';
+import { getRuntimeDiagnostics, startupDiagnostics } from './lib/runtime-diagnostics.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(ROOT, 'public');
@@ -16,6 +17,7 @@ const loginAttempts = new Map();
 const LOGIN_WINDOW_MS = 10 * 60 * 1000;
 const LOGIN_MAX_ATTEMPTS = 8;
 const APP_VERSION = '0.3.0';
+const STARTED_AT = new Date().toISOString();
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml' };
 const send = (res, code, data, type = 'application/json; charset=utf-8') => { res.writeHead(code, { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store', 'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'" }); res.end(type.includes('json') ? JSON.stringify(data) : data); };
 async function body(req) { let raw = ''; for await (const chunk of req) { raw += chunk; if (Buffer.byteLength(raw) > 100_000) throw Object.assign(new Error('Request body exceeds 100 KB.'), { status: 413 }); } try { return raw ? JSON.parse(raw) : {}; } catch { throw Object.assign(new Error('Request body must be valid JSON.'), { status: 400 }); } }
@@ -28,14 +30,17 @@ const routes = new Map([
  ['POST /api/auth/login', async (req) => { checkLoginRate(req); await ensureToken(); const { token } = await body(req); const a = Buffer.from(String(token || '')); const b = Buffer.from(deviceToken); if (a.length !== b.length || !timingSafeEqual(a, b)) throw Object.assign(new Error('Invalid device token.'), { status: 401 }); loginAttempts.delete(req.socket.remoteAddress || 'unknown'); const expires = String(Date.now() + 12 * 60 * 60 * 1000); const signed = createHmac('sha256', sessionSigningKey()).update(expires).digest('base64url'); return { sessionToken: `${signed}.${expires}` }; }],
 	 ['GET /api/state', getSnapshot],
 	 ['GET /api/capabilities', getCapabilities],
+	 ['GET /api/status', async () => ({ service: 'Digital Computer OS', version: APP_VERSION, mode: 'simulated', pid: process.pid, startedAt: STARTED_AT, ...getRuntimeDiagnostics({ host: HOST, port: PORT }) })],
+	 ['GET /api/diagnostics', async () => getRuntimeDiagnostics({ host: HOST, port: PORT })],
  ['POST /api/terminal', async (req) => runSafeCommand((await body(req)).command)],
  ['GET /api/files', async () => ({ files: await listFiles() })],
  ['POST /api/files/read', async (req) => readVirtualFile((await body(req)).path)],
  ['PUT /api/files', async (req) => { const b = await body(req); return writeVirtualFile(b.path, b.content); }],
  ['POST /api/files/rename', async (req) => { const b = await body(req); return renameVirtualFile(b.from, b.to); }],
  ['DELETE /api/files', async (req) => deleteVirtualFile(new URL(req.url, 'http://localhost').searchParams.get('path'))],
-	 ['GET /api/backup', exportBackup],
-	 ['POST /api/backup', async (req) => importBackup(await body(req))],
+		 ['GET /api/backup', exportBackup],
+		 ['POST /api/backup/preview', async (req) => previewBackup(await body(req))],
+		 ['POST /api/backup', async (req) => importBackup(await body(req))],
 	 ['POST /api/assistant', async (req) => {
 	   const { question } = await body(req);
 	   if (typeof question !== 'string' || question.trim().length < 2 || question.length > 500) throw Object.assign(new Error('Ask a question between 2 and 500 characters.'), { status: 400 });
@@ -68,6 +73,7 @@ const server = http.createServer(async (req, res) => {
   res.end(req.method === 'HEAD' ? undefined : content);
  } catch (error) { if (res.headersSent) return res.destroy(); if (error.retryAfter) res.setHeader('Retry-After', String(error.retryAfter)); send(res, error.status || 400, { error: error.message || 'Request failed.' }); }
 });
+startupDiagnostics({ host: HOST, port: PORT });
 server.listen(PORT, HOST, () => console.log(`Digital Computer OS (${process.env.NODE_ENV || 'local'}) listening at http://${HOST}:${PORT}`));
 const shutdown = (signal) => { console.log(`Received ${signal}; shutting down cleanly.`); server.close(() => process.exit(0)); setTimeout(() => process.exit(1), 5000).unref(); };
 process.once('SIGTERM', () => shutdown('SIGTERM'));
