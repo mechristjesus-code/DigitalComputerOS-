@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#211a2b">
+  <meta name="description" content="A portable, safe simulator and control center for your digital workspace.">
+  <title>Digital Computer OS · Control Deck</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="rail">
+      <a class="brand" href="#overview" aria-label="Digital Computer OS home"><span class="brand-mark"><i></i><i></i><i></i><i></i></span><span>DC <b>/</b> OS</span></a>
+      <div class="rail-label">CONTROL DECK</div>
+      <nav class="nav" aria-label="Main navigation">
+        <a class="nav-link active" href="#overview" data-view="overview"><span class="nav-icon">◫</span>Overview</a>
+        <a class="nav-link" href="#processes" data-view="processes"><span class="nav-icon">⠿</span>Processes <span class="nav-count" id="process-count">0</span></a>
+        <a class="nav-link" href="#files" data-view="files"><span class="nav-icon">▤</span>Workspace</a>
+        <a class="nav-link" href="#terminal" data-view="terminal"><span class="nav-icon">›_</span>Safe terminal</a>
+        <a class="nav-link" href="#assistant" data-view="assistant"><span class="nav-icon">✳</span>AI assistant</a>
+      </nav>
+      <div class="rail-bottom"><div class="host-chip"><span class="status-dot"></span><span><strong>LOCAL NODE</strong><small>Simulator active</small></span></div><button class="rail-help" data-action="help">? <span>System boundaries</span></button></div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar"><div class="breadcrumb">DIGITAL UNIVERSE <span>/</span> <b>CONTROL DECK</b></div><div class="top-actions"><span class="mode-pill"><i></i> SIMULATION MODE</span><button class="icon-button" id="backup-export" title="Download backup" aria-label="Download backup">⇩</button><label class="icon-button file-button" title="Restore backup" aria-label="Restore backup">⇧<input id="backup-import" type="file" accept="application/json,.json" hidden></label><button class="avatar" title="Local workspace">J</button></div></header>
+      <section class="content">
+        <div class="page-heading"><div><div class="eyebrow"><span class="pulse"></span> MACHINE ONLINE <span class="heading-sep">·</span> NODE 01</div><h1>Your digital <em>workbench.</em></h1><p class="lede">A safe control center for your simulated computer environment.</p></div><button class="button button-primary" data-action="launch" data-id="studio"><span>＋</span> Launch project studio</button></div>
+        <div class="notice"><span class="notice-icon">i</span><span><strong>This machine is simulated.</strong> CPU and memory values are illustrative. The safe terminal cannot run commands on your phone or host computer.</span><button class="notice-close" aria-label="Dismiss notice">×</button></div>
+
+        <section class="metric-grid" aria-label="Simulated resource metrics">
+          <article class="metric-card"><div class="metric-top"><span>PROCESSING LOAD</span><span class="metric-icon amber">◉</span></div><div class="metric-value"><strong id="cpu-value">—</strong><span>%</span></div><div class="meter"><i id="cpu-meter"></i></div><div class="metric-foot"><span>SIMULATED CPU</span><span>VIRTUAL ENGINE</span></div></article>
+          <article class="metric-card"><div class="metric-top"><span>MEMORY POOL</span><span class="metric-icon mint">▤</span></div><div class="metric-value"><strong id="memory-value">—</strong><span>%</span></div><div class="meter mint-meter"><i id="memory-meter"></i></div><div class="metric-foot"><span><b id="memory-used">—</b> USED · SIMULATED</span><span>512 MB VIRTUAL</span></div></article>
+          <article class="metric-card"><div class="metric-top"><span>ACTIVE PROCESSES</span><span class="metric-icon lilac">⠿</span></div><div class="metric-value"><strong id="active-count">—</strong><span class="metric-unit">RUNNING</span></div><div class="process-mini" id="process-mini"></div><div class="metric-foot"><span>SIMULATOR TASKS</span><span id="uptime">UP 00:00:00</span></div></article>
+          <article class="metric-card storage-card"><div class="metric-top"><span>WORKSPACE STORAGE</span><span class="metric-icon amber">▱</span></div><div class="metric-value"><strong id="storage-value">—</strong><span class="metric-unit">VIRTUAL</span></div><div class="storage-chart" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="metric-foot"><span><b id="file-count">0</b> FILES</span><span>LOCAL JSON STORE</span></div></article>
+        </section>
+
+        <div class="section-row"><div><div class="section-kicker">SYSTEM MODULES</div><h2>Inside the machine</h2></div><span class="section-meta">4 MODULES <i></i> LIVE VIEW</span></div>
+        <section class="modules-grid">
+          <article class="panel processes-panel"><div class="panel-header"><div><span class="panel-icon amber">⌘</span><span class="panel-title">Process manager</span></div><a href="#processes" class="text-link" data-view="processes">VIEW ALL <span>↗</span></a></div><div class="process-list" id="process-list"></div><div class="panel-footer"><button class="text-button" data-action="launch" data-id="notes">＋ Start an app</button><span class="tiny-status"><i></i> CORE STABLE</span></div></article>
+          <article class="panel services-panel"><div class="panel-header"><div><span class="panel-icon mint">⌁</span><span class="panel-title">Services & network</span></div><span class="live-tag"><i></i> LIVE</span></div><div id="services-list" class="services-list"></div><div class="network-foot"><span>NETWORK MODE</span><strong><i></i> LOOPBACK · SIMULATED</strong></div></article>
+        </section>
+        <div class="lower-grid">
+          <article class="panel activity-panel"><div class="panel-header"><div><span class="panel-icon lilac">◷</span><span class="panel-title">System activity</span></div><span class="panel-caption">RECENT EVENTS</span></div><div id="activity-list" class="activity-list"></div></article>
+          <article class="panel quick-panel"><div class="panel-header"><div><span class="panel-icon amber">⌁</span><span class="panel-title">Quick access</span></div><span class="panel-caption">YOUR TOOLKIT</span></div><div class="quick-links"><button data-view="files"><span class="quick-icon">▤</span><span><b>Virtual files</b><small>Browse your sandbox</small></span><span class="arrow">↗</span></button><button data-view="terminal"><span class="quick-icon">›_</span><span><b>Safe terminal</b><small>Run approved actions</small></span><span class="arrow">↗</span></button><button data-view="assistant"><span class="quick-icon">✳</span><span><b>AI assistant</b><small>Understand your system</small></span><span class="arrow">↗</span></button></div></article>
+        </div>
+        <footer class="footer"><span><i></i> DIGITAL COMPUTER OS <b>v0.1.0</b></span><span>BUILT FOR EXPLORATION <b>·</b> DESIGNED TO STAY SAFE</span></footer>
+      </section>
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <dialog id="app-dialog"><form method="dialog"><div class="dialog-head"><span class="eyebrow">SYSTEM NOTE</span><button class="icon-button" aria-label="Close">×</button></div><h2 id="dialog-title">About this simulator</h2><p id="dialog-body">This project simulates computer concepts and manages a virtual workspace. It does not virtualize hardware or execute host commands.</p><button class="button button-primary dialog-ok">Understood</button></form></dialog>
+</body>
+</html>
