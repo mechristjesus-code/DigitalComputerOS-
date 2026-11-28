@@ -16,7 +16,8 @@ DigitalComputerOS/
 ├── data/
 │   ├── .gitkeep               # tracked empty placeholder
 │   ├── access-token           # generated private device token; ignored by Git
-│   └── system.json            # virtual machine state; ignored by Git
+│   ├── system.json            # virtual machine state; ignored by Git
+│   └── server.log / server.pid # local runtime files; ignored by Git
 ├── lib/
 │   └── computer-core.mjs      # mock processes, simulated telemetry, virtual files/backup
 ├── public/
@@ -25,10 +26,18 @@ DigitalComputerOS/
 │   ├── styles.css             # responsive Amber Terminal design
 │   ├── favicon.svg
 │   └── manus-routes.json
+├── .github/workflows/
+│   └── ci.yml                  # GitHub Actions tests + disposable fixture artifact
+├── test/
+│   └── core.test.mjs           # isolated Node test suite
+├── plugins/
+│   └── README.md               # safe plugin and AI module interface guide
 └── scripts/
     ├── install-termux.sh      # installs packages and clones/updates GitHub repo
     ├── start-termux.sh        # launches on loopback and records PID/log
-    └── stop-termux.sh         # stops the launcher-managed process
+    ├── stop-termux.sh          # stops the launcher-managed process
+    ├── backup-state.sh         # local-only rotating data backups
+    └── make-fixture-backup.mjs # CI fixture, never reads phone data
 ```
 
 ## Clone and run on Android with Termux
@@ -65,6 +74,20 @@ The default listener is loopback-only and cannot be reached by other devices. An
 Script form: `bash scripts/install-termux.sh <github-clone-url> [destination]`. You may set `DCOS_REPO_URL` and `DCOS_HOME` instead of passing those arguments. A default placeholder URL is deliberately rejected, so replace `YOUR_GITHUB_USERNAME`/`YOUR_REPOSITORY`. The first run creates the checkout; repeat runs update it with a fast-forward-only pull. It refuses to overwrite an unrelated existing directory.
 
 `PORT=3000` is the default. Change it for a one-session run with `PORT=3100 bash scripts/start-termux.sh`; bind stays `127.0.0.1`. Avoid setting `HOST=0.0.0.0` without adding HTTPS, authentication controls and a reviewed firewall. API routes require the per-install access token; login exchanges it for a 12-hour browser-session token held in session storage. Reset a lost token by stopping the app and replacing `data/access-token` with a new random token, then restart and unlock again. Back up workspace data using the dashboard export; an OS backup is not committed into Git.
+
+## GitHub Actions: tests and backups
+
+`.github/workflows/ci.yml` runs on pushes to `main`, pull requests, and manual dispatch. It checks Node syntax, runs `npm test`, and uploads a seven-day artifact named `dcos-simulator-fixture-*`. `npm test` exercises process behavior, path confinement, safe terminal commands, and backup import/export inside a temporary directory.
+
+**Important:** GitHub-hosted Actions cannot reach into your Android phone or Termux private app storage. The artifact is a disposable clean test fixture, not a backup of your phone's live state. Do not commit `data/system.json` or `data/access-token`, and do not use a workflow to push personal simulator state into the repository. For actual device state, run `bash scripts/backup-state.sh`; it writes mode-0600 copies under ignored `backups/` and retains the latest 14. You can run this on demand or schedule it with a Termux-compatible scheduler while Termux is awake. Android may suspend jobs; periodically copy an encrypted backup to storage you control. Never put the access token in an Actions artifact.
+
+To inspect the workflow in GitHub, open **Actions → Simulator CI and fixture backup**. After pushing, every main-branch update and PR runs the tests automatically. The upload step provides a downloadable *fixture only* artifact under that workflow run.
+
+## Writing custom plugins and AI agent modules
+
+The present kernel is a simulation; it does not automatically load custom plugins. See [`plugins/README.md`](plugins/README.md) for the module example and contracts. A plugin should declare a versioned manifest and minimal capabilities, provide pure display/view-model handlers, and suggest state changes as typed intents. Only an explicit kernel-owned registry may validate and execute intents. Never `eval` plugin code, scan/import arbitrary files, run shell commands, accept unrestricted paths, or expose environment secrets. Node modules are not sandboxed merely because they are called plugins.
+
+AI modules should be status explainers or constrained planners. Give them only minimized simulator metrics, no tools for shell/filesystem/network/process actions, and no token or file content. Validate structured output against an allowlist, show any action proposal to the user, and require confirmation before the core applies it. The current optional assistant only explains status; it has no tool loop or mutation capability.
 
 ## Simulator boundary and safety
 
