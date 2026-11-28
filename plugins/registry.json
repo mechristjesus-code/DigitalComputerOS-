@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 1,
+  "plugins": [
+    {
+      "id": "workspace-summary",
+      "name": "Workspace Summary",
+      "version": "1.0.0",
+      "apiVersion": 1,
+      "description": "Displays a small read-only summary of the simulated workspace.",
+      "publisher": "Digital Computer OS contributors",
+      "capabilities": ["snapshot:summary"],
+      "cards": [
+        {
+          "id": "system",
+          "title": "Simulator status",
+          "body": "Mode: {{mode}}; status: {{status}}.",
+          "fields": ["mode", "status", "fileCount", "runningProcessCount"]
+        }
+      ],
+      "suggestions": []
+    },
+    {
+      "id": "process-quick-actions",
+      "name": "Process Quick Actions",
+      "version": "1.0.0",
+      "apiVersion": 1,
+      "description": "Offers explicit, kernel-validated actions for the approved Notes simulator app.",
+      "publisher": "Digital Computer OS contributors",
+      "capabilities": ["processes:read", "intent:process-control"],
+      "cards": [],
+      "suggestions": [
+        {
+          "id": "start-notes",
+          "label": "Open Notes",
+          "intent": {
+            "type": "process.start",
+            "parameters": { "processId": "notes" }
+          },
+          "requiresConfirmation": true
+        },
+        {
+          "id": "stop-notes",
+          "label": "Stop Notes",
+          "intent": {
+            "type": "process.stop",
+            "parameters": { "processId": "notes" }
+          },
+          "requiresConfirmation": true
+        }
+      ]
+    }
+  ]
+}

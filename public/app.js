@@ -60,6 +60,33 @@ async function renderFiles() {
     drawFileTree();
   } catch (error) { $('#file-tree').textContent = error.message; }
 }
+function renderPluginPanel(data) {
+  const root = $('#plugin-list');
+  root.replaceChildren();
+  if (!data || data.status !== 'ready') { const message = document.createElement('span'); message.className = 'dialog-status'; message.textContent = 'Plugin registry unavailable; no plugin data is enabled.'; root.append(message); return; }
+  if (!data.plugins.length) { const message = document.createElement('span'); message.className = 'dialog-status'; message.textContent = 'No reviewed plugins are enabled.'; root.append(message); return; }
+  for (const plugin of data.plugins) {
+    const card = document.createElement('div'); card.className = 'plugin-entry';
+    const heading = document.createElement('strong'); heading.textContent = `${plugin.name} · ${plugin.version}`; card.append(heading);
+    const description = document.createElement('p'); description.textContent = plugin.description; card.append(description);
+    for (const view of plugin.cards) {
+      const viewTitle = document.createElement('b'); viewTitle.textContent = view.title; card.append(viewTitle);
+      const body = document.createElement('p'); body.textContent = view.body; card.append(body);
+      for (const field of view.fields) { const value = document.createElement('small'); value.textContent = `${field.name}: ${field.value}`; card.append(value); }
+    }
+    for (const suggestion of plugin.suggestions) {
+      const button = document.createElement('button'); button.className = 'proc-action'; button.textContent = suggestion.label; button.addEventListener('click', async () => {
+        const target = suggestion.intent.parameters.processId;
+        if (!confirm(`${suggestion.label} (${suggestion.intent.type} ${target})? This is a simulated process action and requires explicit confirmation.`)) return;
+        button.disabled = true;
+        try { await api('/api/plugin-intents', { method: 'POST', body: JSON.stringify({ pluginId: plugin.id, suggestionId: suggestion.id, intent: suggestion.intent, confirmed: true }) }); await refresh(); toast(`${suggestion.label} completed`); }
+        catch (error) { toast(error.message); }
+        finally { button.disabled = false; }
+      }); card.append(button);
+    }
+    root.append(card);
+  }
+}
 async function selectFile(path) {
   if (path === selectedFile || !permitEditLoss()) return;
   workspaceBusy = true;
@@ -75,7 +102,7 @@ async function refresh() {
   if (refreshInFlight || !sessionStorage.getItem('dc_access_token')) return;
   refreshInFlight = true;
   try {
-    const [{ system, processes, services, activity }, runtime] = await Promise.all([api('/api/state'), api('/api/status')]);
+    const [{ system, processes, services, activity }, runtime, plugins] = await Promise.all([api('/api/state'), api('/api/status'), api('/api/plugins')]);
     $('#cpu-value').textContent = system.cpu.toFixed(1); $('#cpu-meter').style.width = `${system.cpu}%`; $('#memory-value').textContent = system.memory; $('#memory-meter').style.width = `${system.memory}%`; $('#memory-used').textContent = `${Math.round(system.memory * 5.12)} MB`; $('#uptime').textContent = `UP ${formatUptime(system.uptimeSeconds)}`; $('#storage-value').textContent = `${(system.storageUsed / 1024).toFixed(1)} KB`; $('#file-count').textContent = system.fileCount;
     const processFilter = ($('#process-filter')?.value || '').trim().toLowerCase();
     const visibleProcesses = processFilter ? processes.filter((p) => `${p.id} ${p.name}`.toLowerCase().includes(processFilter)) : processes;
@@ -86,6 +113,7 @@ async function refresh() {
     const visibleActivity = activity.filter((item) => activityFilter === 'all' || item.type === activityFilter).slice(0, 5);
     $('#activity-list').innerHTML = visibleActivity.map((item) => `<div class="activity-row"><span class="activity-time">${new Date(item.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span><i class="activity-line"></i><span class="activity-text">${esc(item.text)}</span></div>`).join('') || '<span class="dialog-status">No activity matches this filter.</span>';
     $('#runtime-status').textContent = `${runtime.nodeSupported ? 'Node supported' : 'Node unsupported'} · ${runtime.host}:${runtime.port} · PID ${runtime.pid} · ${runtime.loopbackOnly ? 'loopback-only' : 'review public binding'}${runtime.warnings.length ? ` · ${runtime.warnings.length} warning${runtime.warnings.length === 1 ? '' : 's'}` : ''}`;
+    renderPluginPanel(plugins);
   } catch (error) { if (!$('#access-gate').hidden) unlock(); else toast(error.message); } finally { refreshInFlight = false; }
 }
 function showDialog(title, text) { $('#dialog-title').textContent = title; $('#dialog-body').textContent = text; $('#app-dialog').showModal(); }

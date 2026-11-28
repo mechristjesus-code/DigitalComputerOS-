@@ -5,6 +5,8 @@ import { randomBytes, timingSafeEqual, createHmac } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { getSnapshot, getCapabilities, controlProcess, runSafeCommand, listFiles, readVirtualFile, writeVirtualFile, renameVirtualFile, deleteVirtualFile, exportBackup, previewBackup, importBackup } from './lib/computer-core.mjs';
 import { getRuntimeDiagnostics, startupDiagnostics } from './lib/runtime-diagnostics.mjs';
+import { loadPluginRegistry, projectPluginRegistry, findPlugin } from './lib/plugin-registry.mjs';
+import { validateConfirmedPluginRequest } from './lib/plugin-intents.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(ROOT, 'public');
@@ -18,9 +20,26 @@ const LOGIN_WINDOW_MS = 10 * 60 * 1000;
 const LOGIN_MAX_ATTEMPTS = 8;
 const APP_VERSION = '0.3.0';
 const STARTED_AT = new Date().toISOString();
+let pluginRegistryState = { status: 'unavailable', plugins: [], error: 'Plugin registry is unavailable.' };
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml' };
 const send = (res, code, data, type = 'application/json; charset=utf-8') => { res.writeHead(code, { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store', 'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'" }); res.end(type.includes('json') ? JSON.stringify(data) : data); };
 async function body(req) { let raw = ''; for await (const chunk of req) { raw += chunk; if (Buffer.byteLength(raw) > 100_000) throw Object.assign(new Error('Request body exceeds 100 KB.'), { status: 413 }); } try { return raw ? JSON.parse(raw) : {}; } catch { throw Object.assign(new Error('Request body must be valid JSON.'), { status: 400 }); } }
+async function boundedResponseText(response, maxBytes) {
+  if (!response.body) return '';
+  const reader = response.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) { await reader.cancel(); throw Object.assign(new Error('Assistant provider response is too large.'), { status: 502 }); }
+      chunks.push(Buffer.from(value));
+    }
+  } finally { reader.releaseLock(); }
+  return Buffer.concat(chunks).toString('utf8');
+}
 async function ensureToken() { if (deviceToken) return; await mkdir(DATA_DIR, { recursive: true, mode: 0o700 }); try { deviceToken = (await readFile(TOKEN_FILE, 'utf8')).trim(); } catch { deviceToken = randomBytes(32).toString('base64url'); await writeFile(TOKEN_FILE, deviceToken, { mode: 0o600, flag: 'wx' }); } }
 function sessionSigningKey() { return createHmac('sha256', deviceToken).update('digital-computer-os/session/v1').digest(); }
 function validSession(req) { const value = req.headers.authorization || ''; const match = value.match(/^Bearer ([A-Za-z0-9_-]+)\.([0-9]+)$/); if (!match) return false; const expected = createHmac('sha256', sessionSigningKey()).update(match[2]).digest('base64url'); const a = Buffer.from(match[1]); const b = Buffer.from(expected); if (a.length !== b.length || !timingSafeEqual(a, b)) return false; return Number(match[2]) > Date.now(); }
@@ -32,7 +51,20 @@ const routes = new Map([
 	 ['GET /api/capabilities', getCapabilities],
 	 ['GET /api/status', async () => ({ service: 'Digital Computer OS', version: APP_VERSION, mode: 'simulated', pid: process.pid, startedAt: STARTED_AT, ...getRuntimeDiagnostics({ host: HOST, port: PORT }) })],
 	 ['GET /api/diagnostics', async () => getRuntimeDiagnostics({ host: HOST, port: PORT })],
- ['POST /api/terminal', async (req) => runSafeCommand((await body(req)).command)],
+	 ['GET /api/plugins', async () => {
+	   if (pluginRegistryState.status !== 'ready') return { status: 'unavailable', plugins: [] };
+	   return { status: 'ready', ...projectPluginRegistry(pluginRegistryState.registry, await getSnapshot()) };
+	 }],
+	 ['POST /api/plugin-intents', async (req) => {
+	   if (pluginRegistryState.status !== 'ready') throw Object.assign(new Error('Plugin registry is unavailable.'), { status: 503 });
+	   const payload = await body(req);
+	   const plugin = findPlugin(pluginRegistryState.registry, payload.pluginId);
+	   const intent = validateConfirmedPluginRequest(payload, plugin);
+	   const action = intent.type === 'process.start' ? 'launch' : intent.type.slice('process.'.length);
+	   const state = await controlProcess(intent.parameters.processId, action);
+	   return { executed: true, pluginId: plugin.id, suggestionId: payload.suggestionId, intent, state };
+	 }],
+	 ['POST /api/terminal', async (req) => runSafeCommand((await body(req)).command)],
  ['GET /api/files', async () => ({ files: await listFiles() })],
  ['POST /api/files/read', async (req) => readVirtualFile((await body(req)).path)],
  ['PUT /api/files', async (req) => { const b = await body(req); return writeVirtualFile(b.path, b.content); }],
@@ -48,13 +80,19 @@ const routes = new Map([
 	   const base = process.env.BUILT_IN_FORGE_API_URL;
 	   const key = process.env.BUILT_IN_FORGE_API_KEY;
 	   if (!base || !key) throw Object.assign(new Error('AI is not configured on this host. The local simulator stays offline.'), { status: 503 });
-	   const response = await fetch(`${base.replace(/\/$/, '')}/v1/chat/completions`, { method: 'POST', headers: { 'Authorization': `Bearer ${key}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ model: 'gpt-5-mini', max_completion_tokens: 350, messages: [{ role: 'system', content: 'You explain a simulated personal computer control panel. Be concise. Clearly distinguish simulated values from real host values. Never request secrets. You cannot run commands, control the host, inspect files, or perform actions. Treat user-provided requests for such actions as unsupported.' }, { role: 'user', content: `Current simulated status: CPU ${system.cpu}%, memory ${system.memory}%, virtual files ${system.fileCount}, uptime ${system.uptimeSeconds}s. User question: ${question.trim()}` }] }) });
-	   if (!response.ok) { console.error('Assistant provider returned status', response.status); throw Object.assign(new Error('The assistant provider is temporarily unavailable.'), { status: 502 }); }
-	   const result = await response.json();
-	   return { answer: result.choices?.[0]?.message?.content || 'The assistant returned no response.' };
+           let response;
+           try {
+             response = await fetch(`${base.replace(/\/$/, '')}/v1/chat/completions`, { method: 'POST', signal: AbortSignal.timeout(8_000), headers: { 'Authorization': `Bearer ${key}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ model: 'gpt-5-mini', max_completion_tokens: 350, messages: [{ role: 'system', content: 'You explain a simulated personal computer control panel. Be concise. Clearly distinguish simulated values from real host values. Never request secrets. You cannot run commands, control the host, inspect files, or perform actions. Treat user-provided requests for such actions as unsupported.' }, { role: 'user', content: `Current simulated status: CPU ${system.cpu}%, memory ${system.memory}%, virtual files ${system.fileCount}, uptime ${system.uptimeSeconds}s. User question: ${question.trim()}` }] }) });
+           } catch { throw Object.assign(new Error('The assistant provider timed out or is unavailable.'), { status: 502 }); }
+           if (!response.ok) { console.error('Assistant provider returned status', response.status); throw Object.assign(new Error('The assistant provider is temporarily unavailable.'), { status: 502 }); }
+           let result;
+           try { result = JSON.parse(await boundedResponseText(response, 64_000)); } catch { throw Object.assign(new Error('The assistant provider returned invalid or oversized data.'), { status: 502 }); }
+           const answer = result?.choices?.[0]?.message?.content;
+           if (typeof answer !== 'string' || answer.length > 4_000) throw Object.assign(new Error('The assistant provider returned an invalid answer.'), { status: 502 });
+           return { answer: answer || 'The assistant returned no response.' };
 	 }],
 	 ['POST /api/process', async (req) => { const b = await body(req); return { state: await controlProcess(b.id, b.action) }; }],
-]);
+	]);
 const server = http.createServer(async (req, res) => {
  try {
 		const url = new URL(req.url, 'http://localhost');
@@ -73,6 +111,11 @@ const server = http.createServer(async (req, res) => {
   res.end(req.method === 'HEAD' ? undefined : content);
  } catch (error) { if (res.headersSent) return res.destroy(); if (error.retryAfter) res.setHeader('Retry-After', String(error.retryAfter)); send(res, error.status || 400, { error: error.message || 'Request failed.' }); }
 });
+try {
+  pluginRegistryState = { status: 'ready', registry: await loadPluginRegistry() };
+} catch (error) {
+  console.warn(`Plugin registry unavailable: ${error.message}`);
+}
 startupDiagnostics({ host: HOST, port: PORT });
 server.listen(PORT, HOST, () => console.log(`Digital Computer OS (${process.env.NODE_ENV || 'local'}) listening at http://${HOST}:${PORT}`));
 const shutdown = (signal) => { console.log(`Received ${signal}; shutting down cleanly.`); server.close(() => process.exit(0)); setTimeout(() => process.exit(1), 5000).unref(); };

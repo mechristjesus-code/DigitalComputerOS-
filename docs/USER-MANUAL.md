@@ -75,13 +75,13 @@ Restore rejects malformed JSON, unsupported schema versions, traversal paths, in
 
 The status card shows safe metadata such as simulated mode, PID, start time, Node support, host/port, and loopback state. It does not show host metrics, environment variables, credentials, or virtual-file contents. Activity entries are bounded and non-sensitive.
 
-## Validated data-only plugins (v0.4 design)
+## Validated data-only plugins (v0.4)
 
-The planned registry accepts reviewed JSON manifests only. A plugin can provide metadata, read-only cards, and typed intent suggestions. It cannot load JavaScript, run commands, access host files, make network calls, read secrets, or return HTML.
+The registry accepts reviewed JSON manifests only. The current fixture includes a read-only workspace summary and explicit Notes process suggestions. A plugin can provide metadata, read-only cards, and typed intent suggestions. It cannot load JavaScript, run commands, access host files, make network calls, read secrets, or return HTML.
 
 The developer contract is documented in [PLUGIN-MANIFEST-SPEC.md](PLUGIN-MANIFEST-SPEC.md). The design is documented in [V0.4-PLUGIN-REGISTRY-DESIGN.md](V0.4-PLUGIN-REGISTRY-DESIGN.md). Runtime plugin enablement should not be assumed until the registry implementation and its integration tests are released.
 
-A plugin suggestion is only a proposal. Any future state change must be displayed to the user, require explicit confirmation, and pass a kernel-owned typed-intent validator. Do not install or auto-import arbitrary files under `plugins/`.
+A plugin suggestion is only a proposal. The dashboard displays the exact simulated intent and asks for confirmation. The server requires the confirmation flag, matches the request to the registered suggestion, and passes it through a kernel-owned typed-intent validator before changing a simulated process. Do not install or auto-import arbitrary files under `plugins/`.
 
 ## Security and maintenance checks
 

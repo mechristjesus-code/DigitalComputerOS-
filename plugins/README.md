@@ -2,11 +2,11 @@
 
 ## Current extension boundary
 
-The current release does not dynamically load plugins. Treat `lib/computer-core.mjs` as the authority for validated simulator state transitions; adding an unreviewed JavaScript file under `plugins/` does not activate it. There is no real kernel, process isolation boundary or secure JavaScript sandbox in this project. A plugin that runs in the Node process can potentially do anything the process account can do, so only load code you wrote and reviewed.
+The current release does not dynamically load JavaScript plugins. Treat `lib/computer-core.mjs` as the authority for validated simulator state transitions; adding an unreviewed file under `plugins/` does not activate it. The v0.4 runtime registry is JSON-only and explicitly loaded from `plugins/registry.json`. There is no real kernel, process isolation boundary or secure JavaScript sandbox in this project. A future plugin that runs in the Node process could potentially do anything the process account can do, so do not add a code loader without a separate architecture review.
 
 ## Suggested plugin contract
 
-Create a module with a manifest and pure handlers, for example:
+The following is a historical conceptual contract for a future reviewed code extension; it is not loaded by v0.4:
 
 ```js
 export const manifest = {

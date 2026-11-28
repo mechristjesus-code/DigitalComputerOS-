@@ -90,6 +90,28 @@ test('health and authenticated capabilities expose the same safe manifest', asyn
   assert.deepEqual(health.body.capabilities, capabilities.body.capabilities);
   assert.equal(capabilities.body.mode, 'simulated');
 });
+test('plugin registry is authenticated, data-only, projected safely, and requires confirmed kernel intents', async () => {
+  const denied = await request('/api/plugins', { authenticated: false });
+  assert.equal(denied.status, 401);
+  const plugins = await request('/api/plugins');
+  assert.equal(plugins.status, 200);
+  assert.equal(plugins.body.status, 'ready');
+  assert.deepEqual(plugins.body.plugins.map((plugin) => plugin.id), ['workspace-summary', 'process-quick-actions']);
+  assert.equal(plugins.body.plugins[0].cards[0].body, 'Mode: SIMULATED; status: operational.');
+  assert.equal(JSON.stringify(plugins.body).includes('access-token'), false);
+  assert.equal(JSON.stringify(plugins.body).includes('system.json'), false);
+  const suggestion = plugins.body.plugins[1].suggestions[0];
+  const rejected = await request('/api/plugin-intents', { method: 'POST', data: { pluginId: 'process-quick-actions', suggestionId: suggestion.id, intent: suggestion.intent, confirmed: false } });
+  assert.equal(rejected.status, 400);
+  assert.match(rejected.body.error, /explicit confirmation/);
+  const started = await request('/api/plugin-intents', { method: 'POST', data: { pluginId: 'process-quick-actions', suggestionId: suggestion.id, intent: suggestion.intent, confirmed: true } });
+  assert.equal(started.status, 200);
+  assert.equal(started.body.executed, true);
+  assert.equal(started.body.state.processes.find((process) => process.id === 'notes').status, 'running');
+  const forged = await request('/api/plugin-intents', { method: 'POST', data: { pluginId: 'process-quick-actions', suggestionId: suggestion.id, intent: { type: 'process.start', parameters: { processId: 'kernel' } }, confirmed: true } });
+  assert.equal(forged.status, 400);
+  assert.match(forged.body.error, /Core processes|does not match/);
+});
 test('status and diagnostics expose safe runtime metadata only', async () => {
   const status = await request('/api/status');
   const diagnostics = await request('/api/diagnostics');
