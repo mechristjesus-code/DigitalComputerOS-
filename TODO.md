@@ -30,3 +30,5 @@
 - [x] Bounded activity filtering for file, process, and system events.
 - [x] Versioned backup migrations, dry-run restore preview, and portability diagnostics.
 - [x] Codespaces, Copilot, Dependabot, CodeQL, issue forms, PR templates, safe labeler, and release automation.
+- [ ] Implement and validate the reviewed data-only plugin registry, typed intent allowlist, explicit confirmation flow, and registry endpoint. Design/specification: `docs/V0.4-PLUGIN-REGISTRY-DESIGN.md` and `docs/PLUGIN-MANIFEST-SPEC.md`.
+- [ ] Resolve v0.4 audit hardening items: assistant response timeout/size validation, immutable GitHub Action pins, dependency lockfile before adding packages, and version metadata alignment.

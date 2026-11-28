@@ -8,7 +8,7 @@ The control deck includes a responsive virtual file manager, safe allowlisted te
 
 See the [v0.3 upgrade notes](docs/V0.3-UPGRADES.md) for delivered changes and verification details. The [v0.4 roadmap](docs/V0.4-ROADMAP.md) defines the next feature sequence, acceptance criteria, and explicit safety non-goals.
 
-The v0.4 slices are implemented incrementally but not released: atomic virtual-file rename, metadata, unsaved-edit protection, activity filtering, runtime status, versioned backup migration with restore preview, and portability diagnostics. See [Workspace quality](docs/V0.4-WORKSPACE-QUALITY.md), [v0.4 operations](docs/V0.4-OPERATIONS.md), and the [v0.4 roadmap](docs/V0.4-ROADMAP.md).
+The v0.4 slices are implemented incrementally but not released: atomic virtual-file rename, metadata, unsaved-edit protection, activity filtering, runtime status, versioned backup migration with restore preview, and portability diagnostics. See [Workspace quality](docs/V0.4-WORKSPACE-QUALITY.md), [v0.4 operations](docs/V0.4-OPERATIONS.md), and the [v0.4 roadmap](docs/V0.4-ROADMAP.md). The [user manual](docs/USER-MANUAL.md), [plugin registry design](docs/V0.4-PLUGIN-REGISTRY-DESIGN.md), [plugin manifest specification](docs/PLUGIN-MANIFEST-SPEC.md), and [v0.4 security audit](docs/V0.4-SECURITY-AUDIT.md) document the next extension slice and its review boundaries.
 The repository also includes a conservative GitHub developer-workflow baseline: a Node.js Codespace, Copilot instructions and setup steps, CodeQL and dependency review, Dependabot, issue forms, path labels, and tag-driven release notes. See [GitHub automation](docs/GITHUB-AUTOMATION.md). These workflows never read device state or publish tokens.
 
 ## Repository structure
@@ -103,7 +103,7 @@ To inspect the workflow in GitHub, open **Actions → Simulator CI and fixture b
 
 The present kernel is a simulation; it does not automatically load custom plugins. See [`plugins/README.md`](plugins/README.md) for the module example and contracts. A plugin should declare a versioned manifest and minimal capabilities, provide pure display/view-model handlers, and suggest state changes as typed intents. Only an explicit kernel-owned registry may validate and execute intents. Never `eval` plugin code, scan/import arbitrary files, run shell commands, accept unrestricted paths, or expose environment secrets. Node modules are not sandboxed merely because they are called plugins.
 
-AI modules should be status explainers or constrained planners. Give them only minimized simulator metrics, no tools for shell/filesystem/network/process actions, and no token or file content. Validate structured output against an allowlist, show any action proposal to the user, and require confirmation before the core applies it. The current optional assistant only explains status; it has no tool loop or mutation capability.
+AI modules should be status explainers or constrained planners. Give them only minimized simulator metrics, no tools for shell/filesystem/network/process actions, and no token or file content. Validate structured output against an allowlist, show any action proposal to the user, and require confirmation before the core applies it. The current optional assistant only explains status; it has no tool loop or mutation capability. The v0.4 plugin registry design remains data-only and is not a runtime JavaScript loader.
 
 ## Simulator boundary and safety
 
