@@ -1,68 +1,76 @@
 # Digital Computer OS
 
-A portable, local-first **computer simulator and control dashboard**. The repository is a blueprint that you run on a host; GitHub itself does not provide a persistent computer.
+A local-first digital-computer simulator and web control desk. The repository is the blueprint; the phone or server that runs Node supplies the actual hardware. The CPU/RAM readings and processes are simulated, and the terminal can run only predefined simulator commands. The virtual file manager edits app-owned text files, not arbitrary Android files.
 
-## Honest capability boundary
+## Repository structure
 
-This first release simulates computer concepts. CPU and memory figures are illustrative. The process manager operates mock simulator processes, the network panel describes the local application and simulated loopback, and the virtual workspace is JSON-backed application data—not Android shared storage or an arbitrary host filesystem. The safe command interpreter accepts only predefined simulator actions. It cannot execute a shell, install software, control Android, or create a hardware virtual machine. The optional AI assistant is described in the roadmap; this portable standalone build does not send data to an AI provider.
-
-## Run locally
-
-Requires Node.js 20 or newer. From the repository root:
-
-```sh
-npm start
+```text
+DigitalComputerOS/
+├── server.mjs                 # HTTP server, API authentication and routes
+├── package.json               # zero-dependency Node app commands
+├── Dockerfile                 # container packaging (add secure persistent storage before production use)
+├── LICENSE
+├── README.md
+├── plan.md                    # design and implementation architecture
+├── TODO.md                    # delivery outcomes
+├── data/
+│   ├── .gitkeep               # tracked empty placeholder
+│   ├── access-token           # generated private device token; ignored by Git
+│   └── system.json            # virtual machine state; ignored by Git
+├── lib/
+│   └── computer-core.mjs      # mock processes, simulated telemetry, virtual files/backup
+├── public/
+│   ├── index.html             # desktop shell and modules
+│   ├── app.js                 # terminal, files, dashboard and session unlock
+│   ├── styles.css             # responsive Amber Terminal design
+│   ├── favicon.svg
+│   └── manus-routes.json
+└── scripts/
+    ├── install-termux.sh      # installs packages and clones/updates GitHub repo
+    ├── start-termux.sh        # launches on loopback and records PID/log
+    └── stop-termux.sh         # stops the launcher-managed process
 ```
 
-Open `http://127.0.0.1:3000`. Set `PORT` to change the port. To bind another interface explicitly, set `HOST=0.0.0.0`; do this only on a trusted network and only after adding authentication and reviewing the threat model. Do not expose an unauthenticated instance to the public internet.
+## Clone and run on Android with Termux
 
-No npm runtime dependencies are required. The app uses Node's built-in HTTP and filesystem modules. State is created at `data/system.json` and excluded from Git. Export backups from the dashboard; importing replaces the current simulated workspace.
-
-## Android / Termux
-
-Install Termux from its official source, then install Node.js and Git:
+Install Termux from its official distribution. Open Termux and run these commands, replacing the example GitHub URL with your repository's HTTPS clone URL:
 
 ```sh
-pkg update
-pkg install nodejs-lts git
+pkg update -y
+pkg install -y git
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/YOUR_GITHUB_USERNAME/YOUR_REPOSITORY/main/scripts/install-termux.sh)" -- https://github.com/YOUR_GITHUB_USERNAME/YOUR_REPOSITORY.git
 ```
 
-Clone your repository and enter its directory, or transfer the project folder to Termux. Then run:
+Or clone first and run the local installer (recommended; it lets you review the script):
 
 ```sh
-bash scripts/install-termux.sh
+pkg update -y
+pkg install -y git
+ git clone https://github.com/YOUR_GITHUB_USERNAME/YOUR_REPOSITORY.git ~/DigitalComputerOS
+cd ~/DigitalComputerOS
+bash scripts/install-termux.sh https://github.com/YOUR_GITHUB_USERNAME/YOUR_REPOSITORY.git
 bash scripts/start-termux.sh
 ```
 
-Open `http://127.0.0.1:3000` in the phone browser. `bash scripts/stop-termux.sh` stops the process started by the script. Android may suspend background processes, especially under battery optimization; this is not an always-on server. The script binds to loopback by default. For access from another device on your private Wi-Fi, you must deliberately choose a LAN bind and configure network controls; do not use public port forwarding.
+`install-termux.sh` installs `nodejs-lts` and Git in Termux, clones a new checkout or fast-forward-updates an existing checkout, creates a private `data/access-token`, and prints the token once for first unlock. Keep it private; it grants access to your virtual workspace and simulator APIs. Then open `http://127.0.0.1:3000` in the Android browser and paste that token into the unlock gate. Stop with:
 
-## Safe simulator commands
-
-The command API only accepts: `help`, `status`, `process list`, `process start ID`, `process stop ID`, `files list`, and `clear`. `ID` is checked against a fixed app catalog or known optional service. Arbitrary paths, shell syntax, pipes, scripts, and operating-system commands are never executed. Core simulated services cannot be stopped.
-
-The API is intended for trusted local use. There is no account/login system in this starter; do not deploy it publicly or treat loopback as sufficient protection when changing `HOST`. The server limits JSON request bodies and virtual files. The optional backup import is validated and limited to 2 MB at the UI.
-
-## Repository layout
-
-```text
-server.mjs                Node HTTP server and allowlisted JSON API
-lib/computer-core.mjs     simulator state, process catalog and virtual files
-public/                   dashboard, JavaScript, CSS, route manifest, favicon
-scripts/                  Termux lifecycle scripts
- data/                     runtime JSON state (ignored by Git)
-Dockerfile                 container deployment starter
+```sh
+bash ~/DigitalComputerOS/scripts/stop-termux.sh
 ```
 
-## Staged upgrade path
+The default listener is loopback-only and cannot be reached by other devices. Android may suspend background services; Termux is not an always-on host. Do not configure public port-forwarding. For updates, run `git pull --ff-only` in the clone, then start again. The runtime token and workspace JSON stay out of Git.
 
-1. **Starter simulator (current):** local dashboard, mock resources/processes, safe command interpreter, virtual JSON workspace, backup/restore, and Termux lifecycle scripts.
-2. **Portable service console:** add explicitly configured service health checks, authentication, and platform-specific persistent storage before allowing non-loopback access.
-3. **Optional AI explainer:** wire a server-side provider integration with explicit consent, bounded status-only context, rate limits, and no agent tools or command execution.
-4. **Real compute or virtualization:** integrate a separately provisioned host or hypervisor only when its privileges, isolation, network exposure, and persistent storage are deliberately configured. This repository alone cannot supply those resources.
+### Installer behavior and configuration
 
-## GitHub
+Script form: `bash scripts/install-termux.sh <github-clone-url> [destination]`. You may set `DCOS_REPO_URL` and `DCOS_HOME` instead of passing those arguments. A default placeholder URL is deliberately rejected, so replace `YOUR_GITHUB_USERNAME`/`YOUR_REPOSITORY`. The first run creates the checkout; repeat runs update it with a fast-forward-only pull. It refuses to overwrite an unrelated existing directory.
 
-Create an empty repository on GitHub, then use the standard Git commands to add it as a remote and push the project. Keep `.env`, `data/system.json`, backup exports, tokens, and keys out of commits. This project does not need a GitHub token to run.
+`PORT=3000` is the default. Change it for a one-session run with `PORT=3100 bash scripts/start-termux.sh`; bind stays `127.0.0.1`. Avoid setting `HOST=0.0.0.0` without adding HTTPS, authentication controls and a reviewed firewall. API routes require the per-install access token; login exchanges it for a 12-hour browser-session token held in session storage. Reset a lost token by stopping the app and replacing `data/access-token` with a new random token, then restart and unlock again. Back up workspace data using the dashboard export; an OS backup is not committed into Git.
+
+## Simulator boundary and safety
+
+Only `help`, `status`, `process list`, `process start ID`, `process stop ID`, and `files list` are accepted by the virtual terminal. The server never invokes a host shell. File paths are confined to a virtual namespace, text files have size/count limits, JSON bodies are bounded, and access tokens/session signatures protect state, process, file, backup and assistant APIs. AI assistance is optional and only works when the host injects a supported server-side credential; no AI key belongs in browser code, Git, or chat.
+
+The included container configuration binds `0.0.0.0` for managed hosting. Private site visibility does not automatically gate `/api/*`. Before public deployment, configure secure persistent token provisioning, TLS, rate limiting, backup persistence and an explicit production security review. Never publish a local device token or runtime data file.
 
 ## License
 
