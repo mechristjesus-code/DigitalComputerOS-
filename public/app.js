@@ -1,8 +1,45 @@
+import { emptyEditor, openEditor, newEditor, isDirty, discardEditor, saveRequest, renameRequest, matchesFile } from './workspace-editor.js';
 const $ = (selector, root = document) => root.querySelector(selector);
 const esc = (value) => String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const toast = (text) => { const el = $('#toast'); el.textContent = text; el.classList.add('show'); clearTimeout(window.toastTimer); window.toastTimer = setTimeout(() => el.classList.remove('show'), 2800); };
 let selectedFile = null;
 let refreshInFlight = false;
+let editor = emptyEditor();
+let workspaceBusy = false;
+let cachedFiles = [];
+let editorActive = false;
+
+function updateEditorControls() {
+  const enabled = editorActive;
+  const dirty = isDirty(editor);
+  $('#editor-path').value = editor.path;
+  $('#editor-path').disabled = workspaceBusy || !enabled || editor.originalPath !== null;
+  $('#file-editor').disabled = workspaceBusy || !enabled;
+  $('#save-virtual-file').disabled = workspaceBusy || !enabled || !dirty || !editor.path.trim();
+  $('#rename-virtual-file').disabled = workspaceBusy || !editor.originalPath || dirty || editor.originalPath === '/readme.txt';
+  $('#discard-virtual-file').disabled = workspaceBusy || !dirty;
+  $('#delete-virtual-file').disabled = workspaceBusy || !editor.originalPath || editor.originalPath === '/readme.txt';
+  $('#new-virtual-file').disabled = workspaceBusy;
+  $('#file-status').textContent = workspaceBusy ? 'Working…' : dirty ? 'Unsaved changes · save or discard before renaming' : enabled ? 'Saved · virtual workspace only' : 'Select a file or create a new draft';
+  const modified = editor.modifiedAt ? new Date(editor.modifiedAt).toLocaleString() : 'Unknown (legacy file)';
+  $('#file-metadata').textContent = enabled ? `${editor.type.toUpperCase()} · ${new TextEncoder().encode(editor.content).length} bytes · Modified: ${editor.originalPath ? modified : 'Not saved yet'}` : 'Text files only · 32,000 bytes maximum per file';
+}
+function permitEditLoss() {
+  return !workspaceBusy && (!isDirty(editor) || confirm('Discard unsaved workspace edits?'));
+}
+function displayEditor(next) {
+  editor = next;
+  selectedFile = next.originalPath;
+  editorActive = Boolean(next.path || next.originalPath);
+  $('#file-editor').value = next.content;
+  updateEditorControls();
+}
+function drawFileTree() {
+  const filter = $('#file-filter').value;
+  const files = cachedFiles.filter((file) => matchesFile(file, filter));
+  $('#file-tree').innerHTML = files.map((file) => `<button class="file-entry ${selectedFile === file.path ? 'selected' : ''}" data-file="${esc(file.path)}"><span>▤</span><b>${esc(file.path)}</b><small>${file.size} B</small></button>`).join('') || `<span class="dialog-status">${cachedFiles.length ? 'No files match this filter.' : 'Workspace is empty.'}</span>`;
+  $('#file-tree').querySelectorAll('[data-file]').forEach((button) => button.addEventListener('click', () => selectFile(button.dataset.file)));
+}
 
 async function api(url, options = {}) {
   const token = sessionStorage.getItem('dc_access_token');
@@ -14,23 +51,25 @@ async function api(url, options = {}) {
 }
 function formatUptime(seconds) { const h = Math.floor(seconds / 3600).toString().padStart(2, '0'); const m = Math.floor((seconds % 3600) / 60).toString().padStart(2, '0'); const s = (seconds % 60).toString().padStart(2, '0'); return `${h}:${m}:${s}`; }
 function unlock() { $('#access-gate').hidden = false; document.querySelectorAll('.content > :not(#access-gate)').forEach((el) => el.classList.add('locked-content')); $('#access-token').focus(); }
-function lockWorkspace() { sessionStorage.removeItem('dc_access_token'); selectedFile = null; $('#file-editor').value = ''; $('#file-editor').disabled = true; $('#save-virtual-file').disabled = true; $('#delete-virtual-file').disabled = true; unlock(); toast('Workspace locked'); }
+function lockWorkspace() { if (!permitEditLoss()) return; sessionStorage.removeItem('dc_access_token'); displayEditor(emptyEditor()); cachedFiles = []; drawFileTree(); unlock(); toast('Workspace locked'); }
 
 async function renderFiles() {
   try {
     const { files } = await api('/api/files');
-    const tree = $('#file-tree');
-    const filter = ($('#file-filter')?.value || '').trim().toLowerCase();
-    const visibleFiles = filter ? files.filter((f) => f.path.toLowerCase().includes(filter)) : files;
-    tree.innerHTML = visibleFiles.map((f) => `<button class="file-entry ${selectedFile === f.path ? 'selected' : ''}" data-file="${esc(f.path)}"><span>▤</span><b>${esc(f.path)}</b><small>${f.size} B</small></button>`).join('') || '<span class="dialog-status">Workspace is empty.</span>';
-    tree.querySelectorAll('[data-file]').forEach((button) => button.addEventListener('click', () => selectFile(button.dataset.file)));
+    cachedFiles = files;
+    drawFileTree();
   } catch (error) { $('#file-tree').textContent = error.message; }
 }
 async function selectFile(path) {
+  if (path === selectedFile || !permitEditLoss()) return;
+  workspaceBusy = true;
+  updateEditorControls();
   try {
     const file = await api('/api/files/read', { method: 'POST', body: JSON.stringify({ path }) });
-    selectedFile = file.path; $('#editor-path').value = file.path; $('#editor-path').disabled = true; $('#file-editor').value = file.content; $('#file-editor').disabled = false; $('#save-virtual-file').disabled = false; $('#delete-virtual-file').disabled = file.path === '/readme.txt'; $('#file-status').textContent = file.path === '/readme.txt' ? 'Protected baseline file · read-only deletion' : 'Text files only · 32 KB maximum per file'; await renderFiles();
+    displayEditor(openEditor(file));
+    drawFileTree();
   } catch (e) { toast(e.message); }
+  finally { workspaceBusy = false; updateEditorControls(); }
 }
 async function refresh() {
   if (refreshInFlight || !sessionStorage.getItem('dc_access_token')) return;
@@ -56,16 +95,76 @@ function showView(view) { document.querySelectorAll('.nav-link').forEach((a) => 
 document.addEventListener('click', async (event) => { const nav = event.target.closest('[data-view]'); if (nav) { event.preventDefault(); showView(nav.dataset.view); return; } if (event.target.closest('.notice-close')) { $('.notice').remove(); return; } if (event.target.closest('[data-action="help"]')) { showDialog('About this simulator', 'Digital Computer OS simulates computer concepts. CPU, memory, processes, network, and virtual files are not real hardware or your Android filesystem. The virtual terminal cannot execute host commands.'); return; } const proc = event.target.closest('[data-process-action], [data-action="launch"]'); if (proc) { try { await api('/api/process', { method: 'POST', body: JSON.stringify({ id: proc.dataset.id, action: proc.dataset.processAction || 'launch' }) }); await refresh(); } catch (e) { toast(e.message); } } });
 $('#terminal-form').addEventListener('submit', async (event) => { event.preventDefault(); const input = $('#terminal-command'); const command = input.value; input.value = ''; await runTerminal(command); });
 $('#terminal-clear').addEventListener('click', () => runTerminal('clear'));
-$('#new-virtual-file').addEventListener('click', () => { selectedFile = null; $('#editor-path').value = '/projects/new-note.txt'; $('#editor-path').disabled = false; $('#file-editor').value = ''; $('#file-editor').disabled = false; $('#save-virtual-file').disabled = false; $('#delete-virtual-file').disabled = true; $('#file-status').textContent = 'New virtual file · choose a /path and save'; $('#file-editor').focus(); });
-$('#save-virtual-file').addEventListener('click', async () => { try { await api('/api/files', { method: 'PUT', body: JSON.stringify({ path: $('#editor-path').value, content: $('#file-editor').value }) }); selectedFile = $('#editor-path').value; $('#file-status').textContent = `Saved ${selectedFile}`; await renderFiles(); await refresh(); } catch (e) { $('#file-status').textContent = e.message; } });
-$('#delete-virtual-file').addEventListener('click', async () => { if (!selectedFile || selectedFile === '/readme.txt' || !confirm(`Delete ${selectedFile}?`)) return; try { await api(`/api/files?path=${encodeURIComponent(selectedFile)}`, { method: 'DELETE' }); selectedFile = null; $('#editor-path').value = 'Select a virtual file'; $('#editor-path').disabled = true; $('#file-editor').value = ''; $('#file-editor').disabled = true; $('#save-virtual-file').disabled = true; $('#delete-virtual-file').disabled = true; $('#file-status').textContent = 'File deleted'; await renderFiles(); await refresh(); } catch (e) { toast(e.message); } });
+$('#new-virtual-file').addEventListener('click', () => {
+  if (!permitEditLoss()) return;
+  let number = 1;
+  while (cachedFiles.some((file) => file.path === `/projects/note-${number}.txt`)) number += 1;
+  displayEditor(newEditor(`/projects/note-${number}.txt`));
+  drawFileTree();
+  $('#editor-path').focus();
+});
+$('#save-virtual-file').addEventListener('click', async () => {
+  if (workspaceBusy || !isDirty(editor)) return;
+  if (!editor.originalPath && cachedFiles.some((file) => file.path === editor.path)) { toast('A file already exists at this path. Select it to edit, or choose another path.'); return; }
+  workspaceBusy = true;
+  updateEditorControls();
+  try {
+    const request = saveRequest(editor);
+    const saved = await api(request.url, { method: request.method, body: JSON.stringify(request.payload) });
+    displayEditor(openEditor({ ...saved, content: editor.content }));
+    await renderFiles(); await refresh(); toast('File saved');
+  } catch (error) { toast(error.message); }
+  finally { workspaceBusy = false; updateEditorControls(); }
+});
+$('#rename-virtual-file').addEventListener('click', async () => {
+  if (workspaceBusy || !editor.originalPath || isDirty(editor)) return;
+  const to = prompt('New absolute virtual path (existing files will not be overwritten):', editor.path);
+  if (!to || to === editor.path) return;
+  workspaceBusy = true; updateEditorControls();
+  try {
+    const request = renameRequest(editor, to);
+    const renamed = await api(request.url, { method: request.method, body: JSON.stringify(request.payload) });
+    displayEditor(openEditor({ ...renamed, content: editor.content }));
+    await renderFiles(); await refresh(); toast(`Renamed to ${to}`);
+  } catch (error) { toast(error.message); }
+  finally { workspaceBusy = false; updateEditorControls(); }
+});
+$('#discard-virtual-file').addEventListener('click', () => {
+  if (!permitEditLoss()) return;
+  displayEditor(discardEditor(editor)); drawFileTree(); toast('Unsaved edits discarded');
+});
+$('#delete-virtual-file').addEventListener('click', async () => {
+  if (workspaceBusy || !selectedFile || selectedFile === '/readme.txt') return;
+  if (!confirm(`Delete ${selectedFile}?${isDirty(editor) ? ' Unsaved edits will also be lost.' : ''}`)) return;
+  workspaceBusy = true; updateEditorControls();
+  try {
+    await api(`/api/files?path=${encodeURIComponent(selectedFile)}`, { method: 'DELETE' });
+    displayEditor(emptyEditor()); await renderFiles(); await refresh(); toast('File deleted');
+  } catch (error) { toast(error.message); }
+  finally { workspaceBusy = false; updateEditorControls(); }
+});
 $('#backup-export').addEventListener('click', async () => { try { const backup = await api('/api/backup'); const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' })); const a = Object.assign(document.createElement('a'), { href: url, download: `digital-computer-os-backup-${new Date().toISOString().slice(0, 10)}.json` }); a.click(); URL.revokeObjectURL(url); toast('Workspace backup downloaded'); } catch (e) { toast(e.message); } });
-$('#backup-import').addEventListener('change', async (event) => { const file = event.target.files?.[0]; if (!file) return; try { if (file.size > 2_000_000) throw new Error('Backup must be under 2 MB.'); if (!confirm('Restore this backup? It replaces the current virtual workspace.')) return; await api('/api/backup', { method: 'POST', body: JSON.stringify(JSON.parse(await file.text())) }); await refresh(); await renderFiles(); toast('Backup restored'); } catch (e) { toast(e.message); } finally { event.target.value = ''; } });
+$('#backup-import').addEventListener('change', async (event) => {
+  const file = event.target.files?.[0]; if (!file) return;
+  let started = false;
+  try {
+    if (workspaceBusy) return;
+    if (file.size > 100_000) throw new Error('Backup must fit the current 100 KB server request limit.');
+    if (!confirm(`Restore this backup? It replaces the current virtual workspace.${isDirty(editor) ? ' Unsaved edits will be lost.' : ''}`)) return;
+    workspaceBusy = true; started = true; updateEditorControls();
+    await api('/api/backup', { method: 'POST', body: JSON.stringify(JSON.parse(await file.text())) });
+    displayEditor(emptyEditor()); await refresh(); await renderFiles(); toast('Backup restored');
+  } catch (e) { toast(e.message); }
+  finally { event.target.value = ''; if (started) { workspaceBusy = false; updateEditorControls(); } }
+});
 $('#assistant-form').addEventListener('submit', async (event) => { event.preventDefault(); const input = $('#assistant-question'); const question = input.value.trim(); if (!question) return; input.value = ''; await askAssistant(question); });
 $('#logout-button').addEventListener('click', lockWorkspace);
-$('#file-filter').addEventListener('input', renderFiles);
+$('#file-filter').addEventListener('input', drawFileTree);
 $('#process-filter').addEventListener('input', refresh);
-$('#editor-path').addEventListener('input', () => { if ($('#file-editor').disabled) return; $('#file-status').textContent = 'Unsaved path or content'; });
+$('#editor-path').addEventListener('input', () => { editor = { ...editor, path: $('#editor-path').value }; updateEditorControls(); });
+$('#file-editor').addEventListener('input', () => { editor = { ...editor, content: $('#file-editor').value }; updateEditorControls(); });
+window.addEventListener('beforeunload', (event) => { if (isDirty(editor) || workspaceBusy) { event.preventDefault(); event.returnValue = ''; } });
 document.addEventListener('keydown', (event) => { if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); showView('terminal'); } if (event.key === 'Escape' && $('#app-dialog').open) $('#app-dialog').close(); });
+updateEditorControls();
 if (sessionStorage.getItem('dc_access_token')) { refresh(); renderFiles(); } else unlock();
 setInterval(refresh, 5000);

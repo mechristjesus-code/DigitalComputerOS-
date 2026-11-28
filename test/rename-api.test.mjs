@@ -1,0 +1,147 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+
+const serverFile = fileURLToPath(new URL('../server.mjs', import.meta.url));
+// Supplying a token ensures the real installation's token file is never read or
+// written. The core resolves data from the child's temporary working directory.
+const token = process.env.DCOS_ACCESS_TOKEN || randomBytes(32).toString('base64url');
+let temp;
+let child;
+let base;
+let sessionToken;
+let output = '';
+
+async function request(endpoint, { method = 'GET', data, authenticated = true, rawBody } = {}) {
+  const headers = {};
+  if (authenticated && sessionToken) headers.Authorization = `Bearer ${sessionToken}`;
+  if (data !== undefined || rawBody !== undefined) headers['Content-Type'] = 'application/json';
+  const response = await fetch(`${base}${endpoint}`, {
+    method, headers, body: rawBody ?? (data === undefined ? undefined : JSON.stringify(data)),
+    signal: AbortSignal.timeout(3000),
+  });
+  return { status: response.status, body: await response.json() };
+}
+
+test.before(async () => {
+  temp = await mkdtemp(path.join(os.tmpdir(), 'dcos-rename-api-'));
+  const reservation = net.createServer();
+  await new Promise((resolve, reject) => {
+    reservation.once('error', reject);
+    reservation.listen(0, '127.0.0.1', resolve);
+  });
+  const port = reservation.address().port;
+  await new Promise((resolve, reject) => reservation.close((error) => error ? reject(error) : resolve()));
+  base = `http://127.0.0.1:${port}`;
+  child = spawn(process.execPath, [serverFile], {
+    cwd: temp,
+    env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', NODE_ENV: 'test', DCOS_ACCESS_TOKEN: token },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  child.stdout.on('data', (chunk) => { output += chunk; });
+  child.stderr.on('data', (chunk) => { output += chunk; });
+  let spawnError;
+  child.once('error', (error) => { spawnError = error; });
+  let ready = false;
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    if (spawnError) throw spawnError;
+    if (child.exitCode !== null) throw new Error(`Temporary API server exited: ${output}`);
+    try {
+      const response = await request('/api/health', { authenticated: false });
+      if (response.status === 200) { ready = true; break; }
+    } catch { /* Wait for the child to begin listening. */ }
+    await delay(50);
+  }
+  assert.ok(ready, `Temporary API server did not start: ${output}`);
+  const login = await request('/api/auth/login', { method: 'POST', data: { token }, authenticated: false });
+  assert.equal(login.status, 200);
+  sessionToken = login.body.sessionToken;
+  assert.equal(typeof sessionToken, 'string');
+});
+
+test.after(async () => {
+  if (child?.pid && child.exitCode === null && child.signalCode === null) {
+    const exited = new Promise((resolve) => child.once('exit', resolve));
+    child.kill('SIGTERM');
+    const timer = setTimeout(() => child.kill('SIGKILL'), 6000);
+    try { await exited; } finally { clearTimeout(timer); }
+  }
+  if (temp) await rm(temp, { recursive: true, force: true });
+});
+
+test('rename API requires authentication and does not initialize state for unauthorized requests', async () => {
+  const denied = await request('/api/files/rename', { method: 'POST', data: { from: '/readme.txt', to: '/other.txt' }, authenticated: false });
+  assert.equal(denied.status, 401);
+  assert.match(denied.body.error, /Device access required/);
+  await assert.rejects(readFile(path.join(temp, 'data', 'system.json')), { code: 'ENOENT' });
+});
+test('authenticated rename API returns metadata and preserves saved content and workspace count', async () => {
+  const content = '# Renamed via API\nUnicode: café\n';
+  const saved = await request('/api/files', { method: 'PUT', data: { path: '/api/source.md', content } });
+  assert.equal(saved.status, 200);
+  assert.equal(saved.body.type, 'text/markdown');
+  assert.ok(Number.isFinite(Date.parse(saved.body.modifiedAt)));
+  const before = await request('/api/state');
+  const renamed = await request('/api/files/rename', { method: 'POST', data: { from: '/api/source.md', to: '/api/destination.md' } });
+  assert.equal(renamed.status, 200);
+  assert.deepEqual(renamed.body, { ...saved.body, path: '/api/destination.md' });
+  const source = await request('/api/files/read', { method: 'POST', data: { path: '/api/source.md' } });
+  assert.equal(source.status, 400);
+  assert.match(source.body.error, /not found/);
+  const destination = await request('/api/files/read', { method: 'POST', data: { path: '/api/destination.md' } });
+  assert.equal(destination.status, 200);
+  assert.deepEqual(destination.body, { ...renamed.body, content });
+  const after = await request('/api/state');
+  assert.equal(after.body.system.fileCount, before.body.system.fileCount);
+  assert.equal(after.body.system.storageUsed, before.body.system.storageUsed);
+  const list = await request('/api/files');
+  assert.deepEqual(list.body.files.find((file) => file.path === '/api/destination.md'), renamed.body);
+});
+test('rename API rejects missing, collision, protected, invalid-path, and malformed-body requests without state changes', async () => {
+  assert.equal((await request('/api/files', { method: 'PUT', data: { path: '/api/collision.md', content: 'existing destination' } })).status, 200);
+  const before = (await request('/api/backup')).body.state;
+  for (const [data, message] of [
+    [{ from: '/api/missing.md', to: '/api/new.md' }, /not found/],
+    [{ from: '/api/destination.md', to: '/api/collision.md' }, /already exists/],
+    [{ from: '/api/destination.md', to: '/api/destination.md' }, /already exists/],
+    [{ from: '/readme.txt', to: '/api/new.md' }, /protected/],
+    [{ from: '/api/destination.md', to: '/readme.txt' }, /protected/],
+    [{ from: '/api/destination.md', to: '/../outside.md' }, /Path traversal/],
+    [{ from: '/api/destination.md', to: '/' }, /virtual file path/],
+    [{ from: '/api/destination.md', to: '/folder/' }, /virtual file path/],
+    [{ from: '/api/destination.md', to: '/control\n.md' }, /virtual file path/],
+    [{ from: '/api/destination.md' }, /virtual file path/],
+  ]) {
+    const rejected = await request('/api/files/rename', { method: 'POST', data });
+    assert.equal(rejected.status, 400);
+    assert.match(rejected.body.error, message);
+  }
+  const malformed = await request('/api/files/rename', { method: 'POST', rawBody: '{not-json' });
+  assert.equal(malformed.status, 400);
+  assert.match(malformed.body.error, /valid JSON/);
+  assert.deepEqual((await request('/api/backup')).body.state, before);
+});
+test('simultaneous API renames to one destination do not overwrite or increase file count', async () => {
+  for (const [name, content] of [['one', 'one'], ['two', 'two']]) {
+    assert.equal((await request('/api/files', { method: 'PUT', data: { path: `/api/${name}.txt`, content } })).status, 200);
+  }
+  const before = (await request('/api/state')).body.system.fileCount;
+  const results = await Promise.all(['one', 'two'].map((name) => request('/api/files/rename', {
+    method: 'POST', data: { from: `/api/${name}.txt`, to: '/api/winner.txt' },
+  })));
+  assert.deepEqual(results.map((result) => result.status).sort(), [200, 400]);
+  const winnerIndex = results.findIndex((result) => result.status === 200);
+  const loserIndex = 1 - winnerIndex;
+  assert.match(results[loserIndex].body.error, /already exists/);
+  const names = ['one', 'two'];
+  assert.equal((await request('/api/files/read', { method: 'POST', data: { path: '/api/winner.txt' } })).body.content, names[winnerIndex]);
+  assert.equal((await request('/api/files/read', { method: 'POST', data: { path: `/api/${names[loserIndex]}.txt` } })).body.content, names[loserIndex]);
+  assert.equal((await request('/api/state')).body.system.fileCount, before);
+});

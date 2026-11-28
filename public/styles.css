@@ -12,3 +12,10 @@
 @media(max-width:700px){.assistant-panel{grid-column:auto}.editor-actions{gap:3px}.editor-actions .proc-action{padding:5px 4px;font-size:7px}}
 
 .panel-filter{width:100%;margin:0 0 8px;background:#17131e;color:var(--text);border:1px solid #393140;border-radius:4px;padding:7px 9px;font:10px var(--mono)}.panel-filter:focus{outline:2px solid #f2b84b66;outline-offset:1px;border-color:var(--amber)}.editor-path{min-width:0;flex:1;background:transparent;color:#c7bdcb;border:0;border-bottom:1px solid transparent;padding:3px 0;font:10px var(--mono)}.editor-path:not(:disabled):focus{outline:0;border-bottom-color:var(--amber)}.editor-path:disabled{opacity:1}
+
+.file-editor > .editor-actions { flex-wrap: wrap; margin-bottom: 9px; }
+.file-editor > .editor-actions .proc-action { font-size: 9px; padding: 7px 9px; }
+#file-metadata { overflow-wrap: anywhere; line-height: 1.7; }
+#editor-path { width: 100%; }
+#file-status { color: var(--amber); }
+:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }

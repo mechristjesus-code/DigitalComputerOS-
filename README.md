@@ -6,6 +6,10 @@ A local-first digital-computer simulator and web control desk. The repository is
 
 The control deck includes a responsive virtual file manager, safe allowlisted terminal, simulated process manager, optional read-only status assistant, workspace lock control, backup import/export, process and file filtering, explicit virtual paths for new files, and a versioned `/api/health` endpoint. The baseline `/readme.txt` remains protected. All metrics and files remain simulated or workspace-local, and the server never executes a host shell.
 
+See the [v0.3 upgrade notes](docs/V0.3-UPGRADES.md) for delivered changes and verification details. The [v0.4 roadmap](docs/V0.4-ROADMAP.md) defines the next feature sequence, acceptance criteria, and explicit safety non-goals.
+
+The first v0.4 slice is implemented but not released: atomic virtual-file rename, file type and modification metadata, and unsaved-edit protection. See [Workspace quality](docs/V0.4-WORKSPACE-QUALITY.md) for the API contract and remaining release work.
+
 ## Repository structure
 
 ```text

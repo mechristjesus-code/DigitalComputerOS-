@@ -3,7 +3,7 @@ import path from 'node:path';
 import { readFile, stat, mkdir, writeFile } from 'node:fs/promises';
 import { randomBytes, timingSafeEqual, createHmac } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { getSnapshot, controlProcess, runSafeCommand, listFiles, readVirtualFile, writeVirtualFile, deleteVirtualFile, exportBackup, importBackup } from './lib/computer-core.mjs';
+import { getSnapshot, controlProcess, runSafeCommand, listFiles, readVirtualFile, writeVirtualFile, renameVirtualFile, deleteVirtualFile, exportBackup, importBackup } from './lib/computer-core.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(ROOT, 'public');
@@ -31,6 +31,7 @@ const routes = new Map([
  ['GET /api/files', async () => ({ files: await listFiles() })],
  ['POST /api/files/read', async (req) => readVirtualFile((await body(req)).path)],
  ['PUT /api/files', async (req) => { const b = await body(req); return writeVirtualFile(b.path, b.content); }],
+ ['POST /api/files/rename', async (req) => { const b = await body(req); return renameVirtualFile(b.from, b.to); }],
  ['DELETE /api/files', async (req) => deleteVirtualFile(new URL(req.url, 'http://localhost').searchParams.get('path'))],
 	 ['GET /api/backup', exportBackup],
 	 ['POST /api/backup', async (req) => importBackup(await body(req))],

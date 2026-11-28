@@ -18,3 +18,12 @@
 - Added safe new-file path editing with protected baseline handling.
 - Added versioned health metadata and advertised simulator capabilities.
 - Added a release-level syntax gate and runtime smoke verification.
+
+## v0.4 progress
+
+- [x] Atomic virtual-file rename with preserved content, metadata and file count.
+- [x] File type and modification metadata with honest null fallback for legacy files.
+- [x] Unsaved-edit tracking, discard action and edit-loss confirmation.
+- [x] Serialized state mutations plus authenticated rename route tests.
+- [ ] Complete HTTP integration harness (login throttling, request limits, shutdown).
+- [ ] Shared capability manifest, activity filters, backup migrations and portability diagnostics.
