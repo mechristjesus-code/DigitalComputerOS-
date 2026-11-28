@@ -2,6 +2,10 @@
 
 A local-first digital-computer simulator and web control desk. The repository is the blueprint; the phone or server that runs Node supplies the actual hardware. The CPU/RAM readings and processes are simulated, and the terminal can run only predefined simulator commands. The virtual file manager edits app-owned text files, not arbitrary Android files.
 
+## Current release: v0.3.0
+
+The control deck includes a responsive virtual file manager, safe allowlisted terminal, simulated process manager, optional read-only status assistant, workspace lock control, backup import/export, process and file filtering, explicit virtual paths for new files, and a versioned `/api/health` endpoint. The baseline `/readme.txt` remains protected. All metrics and files remain simulated or workspace-local, and the server never executes a host shell.
+
 ## Repository structure
 
 ```text

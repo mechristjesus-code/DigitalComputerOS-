@@ -12,15 +12,20 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA_DIR = path.join(ROOT, 'data');
 const TOKEN_FILE = path.join(DATA_DIR, 'access-token');
 let deviceToken = process.env.DCOS_ACCESS_TOKEN || '';
+const loginAttempts = new Map();
+const LOGIN_WINDOW_MS = 10 * 60 * 1000;
+const LOGIN_MAX_ATTEMPTS = 8;
+const APP_VERSION = '0.3.0';
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml' };
 const send = (res, code, data, type = 'application/json; charset=utf-8') => { res.writeHead(code, { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store', 'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'" }); res.end(type.includes('json') ? JSON.stringify(data) : data); };
 async function body(req) { let raw = ''; for await (const chunk of req) { raw += chunk; if (Buffer.byteLength(raw) > 100_000) throw Object.assign(new Error('Request body exceeds 100 KB.'), { status: 413 }); } try { return raw ? JSON.parse(raw) : {}; } catch { throw Object.assign(new Error('Request body must be valid JSON.'), { status: 400 }); } }
 async function ensureToken() { if (deviceToken) return; await mkdir(DATA_DIR, { recursive: true, mode: 0o700 }); try { deviceToken = (await readFile(TOKEN_FILE, 'utf8')).trim(); } catch { deviceToken = randomBytes(32).toString('base64url'); await writeFile(TOKEN_FILE, deviceToken, { mode: 0o600, flag: 'wx' }); } }
 function sessionSigningKey() { return createHmac('sha256', deviceToken).update('digital-computer-os/session/v1').digest(); }
 function validSession(req) { const value = req.headers.authorization || ''; const match = value.match(/^Bearer ([A-Za-z0-9_-]+)\.([0-9]+)$/); if (!match) return false; const expected = createHmac('sha256', sessionSigningKey()).update(match[2]).digest('base64url'); const a = Buffer.from(match[1]); const b = Buffer.from(expected); if (a.length !== b.length || !timingSafeEqual(a, b)) return false; return Number(match[2]) > Date.now(); }
+function checkLoginRate(req) { const now = Date.now(); const key = req.socket.remoteAddress || 'unknown'; const current = loginAttempts.get(key); if (!current || now - current.startedAt > LOGIN_WINDOW_MS) { loginAttempts.set(key, { startedAt: now, count: 1 }); return; } if (current.count >= LOGIN_MAX_ATTEMPTS) throw Object.assign(new Error('Too many unlock attempts. Try again in a few minutes.'), { status: 429, retryAfter: Math.ceil((LOGIN_WINDOW_MS - (now - current.startedAt)) / 1000) }); current.count += 1; }
 const routes = new Map([
- ['GET /api/health', async () => ({ ok: true, service: 'Digital Computer OS', mode: 'simulated' })],
- ['POST /api/auth/login', async (req) => { await ensureToken(); const { token } = await body(req); const a = Buffer.from(String(token || '')); const b = Buffer.from(deviceToken); if (a.length !== b.length || !timingSafeEqual(a, b)) throw Object.assign(new Error('Invalid device token.'), { status: 401 }); const expires = String(Date.now() + 12 * 60 * 60 * 1000); const signed = createHmac('sha256', sessionSigningKey()).update(expires).digest('base64url'); return { sessionToken: `${signed}.${expires}` }; }],
+ ['GET /api/health', async () => ({ ok: true, service: 'Digital Computer OS', version: APP_VERSION, mode: 'simulated', capabilities: ['virtual-files', 'safe-terminal', 'process-simulator', 'backup-export'] })],
+ ['POST /api/auth/login', async (req) => { checkLoginRate(req); await ensureToken(); const { token } = await body(req); const a = Buffer.from(String(token || '')); const b = Buffer.from(deviceToken); if (a.length !== b.length || !timingSafeEqual(a, b)) throw Object.assign(new Error('Invalid device token.'), { status: 401 }); loginAttempts.delete(req.socket.remoteAddress || 'unknown'); const expires = String(Date.now() + 12 * 60 * 60 * 1000); const signed = createHmac('sha256', sessionSigningKey()).update(expires).digest('base64url'); return { sessionToken: `${signed}.${expires}` }; }],
  ['GET /api/state', getSnapshot],
  ['POST /api/terminal', async (req) => runSafeCommand((await body(req)).command)],
  ['GET /api/files', async () => ({ files: await listFiles() })],
@@ -59,6 +64,9 @@ const server = http.createServer(async (req, res) => {
   const content = await readFile(target);
   res.writeHead(200, { 'Content-Type': MIME[path.extname(target)] || 'application/octet-stream', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store', 'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'" });
   res.end(req.method === 'HEAD' ? undefined : content);
- } catch (error) { if (res.headersSent) return res.destroy(); send(res, error.status || 400, { error: error.message || 'Request failed.' }); }
+ } catch (error) { if (res.headersSent) return res.destroy(); if (error.retryAfter) res.setHeader('Retry-After', String(error.retryAfter)); send(res, error.status || 400, { error: error.message || 'Request failed.' }); }
 });
 server.listen(PORT, HOST, () => console.log(`Digital Computer OS (${process.env.NODE_ENV || 'local'}) listening at http://${HOST}:${PORT}`));
+const shutdown = (signal) => { console.log(`Received ${signal}; shutting down cleanly.`); server.close(() => process.exit(0)); setTimeout(() => process.exit(1), 5000).unref(); };
+process.once('SIGTERM', () => shutdown('SIGTERM'));
+process.once('SIGINT', () => shutdown('SIGINT'));

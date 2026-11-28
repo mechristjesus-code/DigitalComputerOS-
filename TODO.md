@@ -1,7 +1,20 @@
 # TODO
 
-- [ ] **Inline desktop terminal and file manager:** Put the virtual file browser/editor and safe command terminal directly in the web desktop as usable interactive components, with accessible responsive layout and clear virtual/simulated boundaries.
-- [ ] **GitHub clone and Termux installer:** Provide a one-command installer that installs Termux prerequisites where possible, clones or updates the chosen GitHub repository, prepares private runtime state and access credentials, and explains start/stop/local browser usage.
+- [x] **Inline desktop terminal and file manager:** Put the virtual file browser/editor and safe command terminal directly in the web desktop as usable interactive components, with accessible responsive layout and clear virtual/simulated boundaries.
+- [x] **GitHub clone and Termux installer:** Provide a one-command installer that installs Termux prerequisites where possible, clones or updates the chosen GitHub repository, prepares private runtime state and access credentials, and explains start/stop/local browser usage.
 - [x] **Protect API operations:** Require a per-install device token for state, process, workspace, backup and assistant APIs; issue only short session credentials after token verification, and keep token files out of Git.
-- [ ] **Project documentation and structure:** Document the complete repository tree, clone-and-run Termux flow, configurable repository URL and port, simulated/virtual boundaries, security and backup behavior.
-- [ ] **Verify and checkpoint:** Run syntax and API checks, validate authentication and file/terminal behaviors, update the managed preview runtime, and save the change to canonical main.
+- [x] **Project documentation and structure:** Document the complete repository tree, clone-and-run Termux flow, configurable repository URL and port, simulated/virtual boundaries, security and backup behavior.
+- [x] **Verify and checkpoint:** Run syntax and API checks, validate authentication and file/terminal behaviors, and update the local runtime. A Git commit/push remains an explicit operator action.
+
+## v0.2 delivered
+
+- Dedicated optional AI status assistant panel with clear read-only boundaries.
+- Lock workspace action, keyboard shortcut (`Ctrl/Cmd+K`), file deletion for non-protected files, and stronger empty/error states.
+- Login throttling, retry hints, graceful SIGTERM/SIGINT shutdown, and a `npm run check` syntax gate.
+
+## v0.3 enhancement pass
+
+- Added process and virtual-file filtering for larger workspaces.
+- Added safe new-file path editing with protected baseline handling.
+- Added versioned health metadata and advertised simulator capabilities.
+- Added a release-level syntax gate and runtime smoke verification.
