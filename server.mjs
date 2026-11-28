@@ -12,15 +12,15 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA_DIR = path.join(ROOT, 'data');
 const TOKEN_FILE = path.join(DATA_DIR, 'access-token');
 let deviceToken = process.env.DCOS_ACCESS_TOKEN || '';
-const sessionSecret = randomBytes(32);
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml' };
 const send = (res, code, data, type = 'application/json; charset=utf-8') => { res.writeHead(code, { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store', 'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'" }); res.end(type.includes('json') ? JSON.stringify(data) : data); };
 async function body(req) { let raw = ''; for await (const chunk of req) { raw += chunk; if (Buffer.byteLength(raw) > 100_000) throw Object.assign(new Error('Request body exceeds 100 KB.'), { status: 413 }); } try { return raw ? JSON.parse(raw) : {}; } catch { throw Object.assign(new Error('Request body must be valid JSON.'), { status: 400 }); } }
 async function ensureToken() { if (deviceToken) return; await mkdir(DATA_DIR, { recursive: true, mode: 0o700 }); try { deviceToken = (await readFile(TOKEN_FILE, 'utf8')).trim(); } catch { deviceToken = randomBytes(32).toString('base64url'); await writeFile(TOKEN_FILE, deviceToken, { mode: 0o600, flag: 'wx' }); } }
-function validSession(req) { const value = req.headers.authorization || ''; const match = value.match(/^Bearer ([A-Za-z0-9_-]+)\.([0-9]+)$/); if (!match) return false; const expected = createHmac('sha256', sessionSecret).update(match[2]).digest('base64url'); const a = Buffer.from(match[1]); const b = Buffer.from(expected); if (a.length !== b.length || !timingSafeEqual(a, b)) return false; return Number(match[2]) > Date.now(); }
+function sessionSigningKey() { return createHmac('sha256', deviceToken).update('digital-computer-os/session/v1').digest(); }
+function validSession(req) { const value = req.headers.authorization || ''; const match = value.match(/^Bearer ([A-Za-z0-9_-]+)\.([0-9]+)$/); if (!match) return false; const expected = createHmac('sha256', sessionSigningKey()).update(match[2]).digest('base64url'); const a = Buffer.from(match[1]); const b = Buffer.from(expected); if (a.length !== b.length || !timingSafeEqual(a, b)) return false; return Number(match[2]) > Date.now(); }
 const routes = new Map([
  ['GET /api/health', async () => ({ ok: true, service: 'Digital Computer OS', mode: 'simulated' })],
- ['POST /api/auth/login', async (req) => { await ensureToken(); const { token } = await body(req); const a = Buffer.from(String(token || '')); const b = Buffer.from(deviceToken); if (a.length !== b.length || !timingSafeEqual(a, b)) throw Object.assign(new Error('Invalid device token.'), { status: 401 }); const expires = String(Date.now() + 12 * 60 * 60 * 1000); const signed = createHmac('sha256', sessionSecret).update(expires).digest('base64url'); return { sessionToken: `${signed}.${expires}` }; }],
+ ['POST /api/auth/login', async (req) => { await ensureToken(); const { token } = await body(req); const a = Buffer.from(String(token || '')); const b = Buffer.from(deviceToken); if (a.length !== b.length || !timingSafeEqual(a, b)) throw Object.assign(new Error('Invalid device token.'), { status: 401 }); const expires = String(Date.now() + 12 * 60 * 60 * 1000); const signed = createHmac('sha256', sessionSigningKey()).update(expires).digest('base64url'); return { sessionToken: `${signed}.${expires}` }; }],
  ['GET /api/state', getSnapshot],
  ['POST /api/terminal', async (req) => runSafeCommand((await body(req)).command)],
  ['GET /api/files', async () => ({ files: await listFiles() })],
@@ -45,9 +45,9 @@ const routes = new Map([
 ]);
 const server = http.createServer(async (req, res) => {
  try {
-	const url = new URL(req.url, 'http://localhost');
-	if (url.pathname.includes('..') || url.pathname.includes('\\')) return send(res, 400, { error: 'Invalid URL path.' });
-	if (url.pathname.startsWith('/api/') && !['GET /api/health', 'POST /api/auth/login'].includes(`${req.method} ${url.pathname}`) && !validSession(req)) return send(res, 401, { error: 'Device access required. Unlock with your private local token.' });
+		const url = new URL(req.url, 'http://localhost');
+		if (url.pathname.includes('..') || url.pathname.includes('\\')) return send(res, 400, { error: 'Invalid URL path.' });
+		if (url.pathname.startsWith('/api/') && !['GET /api/health', 'POST /api/auth/login'].includes(`${req.method} ${url.pathname}`)) { await ensureToken(); if (!validSession(req)) return send(res, 401, { error: 'Device access required. Unlock with your private local token.' }); }
   const handler = routes.get(`${req.method} ${url.pathname}`);
   if (handler) { const data = await handler(req); return send(res, 200, data); }
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'Method not allowed.' });
