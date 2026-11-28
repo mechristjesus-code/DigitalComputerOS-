@@ -1,0 +1,30 @@
+name: Feature request
+description: Propose a useful, bounded simulator or developer-workflow improvement.
+title: "feature: "
+labels: [enhancement, triage]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem to solve
+      description: What user workflow is currently difficult or missing?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Explain the UI/API behavior and how it remains virtual, bounded, and authenticated.
+    validations:
+      required: true
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Safety boundary
+      options:
+        - label: This does not require arbitrary host-shell execution, unrestricted filesystem access, browser-side secrets, or automatic code execution.
+          required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered

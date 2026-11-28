@@ -1,0 +1,15 @@
+documentation:
+  - changed-files:
+      - any-glob-to-any-file: ['**/*.md', 'docs/**']
+frontend:
+  - changed-files:
+      - any-glob-to-any-file: ['public/**']
+backend:
+  - changed-files:
+      - any-glob-to-any-file: ['server.mjs', 'lib/**']
+tests:
+  - changed-files:
+      - any-glob-to-any-file: ['test/**']
+automation:
+  - changed-files:
+      - any-glob-to-any-file: ['.github/**', '.devcontainer/**']

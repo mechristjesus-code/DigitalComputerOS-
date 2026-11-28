@@ -9,6 +9,7 @@ The control deck includes a responsive virtual file manager, safe allowlisted te
 See the [v0.3 upgrade notes](docs/V0.3-UPGRADES.md) for delivered changes and verification details. The [v0.4 roadmap](docs/V0.4-ROADMAP.md) defines the next feature sequence, acceptance criteria, and explicit safety non-goals.
 
 The first v0.4 slice is implemented but not released: atomic virtual-file rename, file type and modification metadata, and unsaved-edit protection. See [Workspace quality](docs/V0.4-WORKSPACE-QUALITY.md) for the API contract and remaining release work.
+The repository also includes a conservative GitHub developer-workflow baseline: a Node.js Codespace, Copilot instructions and setup steps, CodeQL and dependency review, Dependabot, issue forms, path labels, and tag-driven release notes. See [GitHub automation](docs/GITHUB-AUTOMATION.md). These workflows never read device state or publish tokens.
 
 ## Repository structure
 
@@ -34,8 +35,13 @@ DigitalComputerOS/
 │   ├── styles.css             # responsive Amber Terminal design
 │   ├── favicon.svg
 │   └── manus-routes.json
-├── .github/workflows/
-│   └── ci.yml                  # GitHub Actions tests + disposable fixture artifact
+├── .devcontainer/
+│   └── devcontainer.json        # Node.js 22 Codespaces configuration
+├── .github/
+│   ├── copilot-instructions.md  # repository safety and validation guidance
+│   ├── dependabot.yml           # npm, Docker, and Actions update schedule
+│   ├── ISSUE_TEMPLATE/          # structured bug and feature intake
+│   └── workflows/               # CI, security, Copilot, labeling, release
 ├── test/
 │   └── core.test.mjs           # isolated Node test suite
 ├── plugins/
@@ -85,7 +91,7 @@ Script form: `bash scripts/install-termux.sh <github-clone-url> [destination]`. 
 
 ## GitHub Actions: tests and backups
 
-`.github/workflows/ci.yml` runs on pushes to `main`, pull requests, and manual dispatch. It checks Node syntax, runs `npm test`, and uploads a seven-day artifact named `dcos-simulator-fixture-*`. `npm test` exercises process behavior, path confinement, safe terminal commands, and backup import/export inside a temporary directory.
+`.github/workflows/ci.yml` runs on pushes to `main`, pull requests, and manual dispatch. It checks Node syntax, runs `npm test`, and uploads a seven-day artifact named `dcos-simulator-fixture-*`. `npm test` exercises process behavior, path confinement, safe terminal commands, capability sharing, and backup import/export inside a temporary directory. `npm run check:all` runs the complete local gate, including a disposable fixture backup.
 
 **Important:** GitHub-hosted Actions cannot reach into your Android phone or Termux private app storage. The artifact is a disposable clean test fixture, not a backup of your phone's live state. Do not commit `data/system.json` or `data/access-token`, and do not use a workflow to push personal simulator state into the repository. For actual device state, run `bash scripts/backup-state.sh`; it writes mode-0600 copies under ignored `backups/` and retains the latest 14. You can run this on demand or schedule it with a Termux-compatible scheduler while Termux is awake. Android may suspend jobs; periodically copy an encrypted backup to storage you control. Never put the access token in an Actions artifact.
 

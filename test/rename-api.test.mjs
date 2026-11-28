@@ -82,6 +82,14 @@ test('rename API requires authentication and does not initialize state for unaut
   assert.match(denied.body.error, /Device access required/);
   await assert.rejects(readFile(path.join(temp, 'data', 'system.json')), { code: 'ENOENT' });
 });
+test('health and authenticated capabilities expose the same safe manifest', async () => {
+  const health = await request('/api/health', { authenticated: false });
+  const capabilities = await request('/api/capabilities');
+  assert.equal(health.status, 200);
+  assert.equal(capabilities.status, 200);
+  assert.deepEqual(health.body.capabilities, capabilities.body.capabilities);
+  assert.equal(capabilities.body.mode, 'simulated');
+});
 test('authenticated rename API returns metadata and preserves saved content and workspace count', async () => {
   const content = '# Renamed via API\nUnicode: café\n';
   const saved = await request('/api/files', { method: 'PUT', data: { path: '/api/source.md', content } });

@@ -1,0 +1,30 @@
+{
+  "name": "Digital Computer OS",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm",
+  "forwardPorts": [3000],
+  "portsAttributes": {
+    "3000": {
+      "label": "Digital Computer OS dashboard",
+      "onAutoForward": "notify"
+    }
+  },
+  "postCreateCommand": "npm install --ignore-scripts --no-audit --no-fund",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "GitHub.copilot",
+        "GitHub.copilot-chat",
+        "dbaeumer.vscode-eslint"
+      ],
+      "settings": {
+        "editor.formatOnSave": false,
+        "files.exclude": {
+          "**/data/access-token": true,
+          "**/data/system.json": true,
+          "**/data/server.log": true,
+          "**/data/server.pid": true
+        }
+      }
+    }
+  }
+}

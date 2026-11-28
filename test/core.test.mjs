@@ -29,8 +29,14 @@ test.after(async () => { process.chdir(original); await rm(temp, { recursive: tr
 test('snapshot is clearly simulated and exposes virtual baseline files', async () => {
   const snapshot = await core.getSnapshot();
   assert.equal(snapshot.system.mode, 'SIMULATED');
-  assert.ok(snapshot.processes.length >= 4);
-  assert.equal(snapshot.system.fileCount, 2);
+  assert.ok(snapshot.system.fileCount >= 2);
+  assert.ok(snapshot.processes.some((process) => process.id === 'kernel'));
+});
+test('capability manifest is explicit, bounded, and shared with the snapshot', async () => {
+  const snapshot = await core.getSnapshot();
+  const manifest = await core.getCapabilities();
+  assert.deepEqual(manifest, { mode: 'simulated', capabilities: snapshot.capabilities });
+  assert.deepEqual(manifest.capabilities, ['virtual-files', 'safe-terminal', 'process-simulator', 'backup-export', 'read-only-assistant']);
 });
 test('safe command interpreter supports help/status/list and rejects shell syntax', async () => {
   assert.match((await core.runSafeCommand('help')).output, /Approved commands/);

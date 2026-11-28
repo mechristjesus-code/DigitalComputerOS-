@@ -26,4 +26,7 @@
 - [x] Unsaved-edit tracking, discard action and edit-loss confirmation.
 - [x] Serialized state mutations plus authenticated rename route tests.
 - [ ] Complete HTTP integration harness (login throttling, request limits, shutdown).
-- [ ] Shared capability manifest, activity filters, backup migrations and portability diagnostics.
+- [x] Shared capability manifest and authenticated capability endpoint.
+- [x] Bounded activity filtering for file, process, and system events.
+- [ ] Versioned backup migrations and portability diagnostics.
+- [x] Codespaces, Copilot, Dependabot, CodeQL, issue forms, PR templates, safe labeler, and release automation.

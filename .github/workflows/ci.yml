@@ -22,6 +22,7 @@ jobs:
           node --check server.mjs
           node --check lib/computer-core.mjs
           node --check public/app.js
+          node --check public/workspace-editor.js
       - name: Run simulator unit tests
         run: npm test
       - name: Build a clean fixture backup (not phone data)

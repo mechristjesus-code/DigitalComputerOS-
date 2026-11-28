@@ -1,0 +1,32 @@
+name: Bug report
+description: Report a reproducible simulator or dashboard problem.
+title: "bug: "
+labels: [bug, triage]
+body:
+  - type: markdown
+    attributes:
+      value: Please remove tokens, private workspace content, logs, and personal data before posting.
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Describe the observed behavior and the expected behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Reproduction steps
+      placeholder: "1. ...\n2. ...\n3. ..."
+    validations:
+      required: true
+  - type: input
+    id: runtime
+    attributes:
+      label: Runtime
+      placeholder: Node.js version, OS/Termux version, browser
+  - type: textarea
+    id: logs
+    attributes:
+      label: Safe error output
+      description: Paste redacted output only. Never include data/access-token or workspace backups.

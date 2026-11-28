@@ -3,7 +3,7 @@ import path from 'node:path';
 import { readFile, stat, mkdir, writeFile } from 'node:fs/promises';
 import { randomBytes, timingSafeEqual, createHmac } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { getSnapshot, controlProcess, runSafeCommand, listFiles, readVirtualFile, writeVirtualFile, renameVirtualFile, deleteVirtualFile, exportBackup, importBackup } from './lib/computer-core.mjs';
+import { getSnapshot, getCapabilities, controlProcess, runSafeCommand, listFiles, readVirtualFile, writeVirtualFile, renameVirtualFile, deleteVirtualFile, exportBackup, importBackup } from './lib/computer-core.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(ROOT, 'public');
@@ -24,9 +24,10 @@ function sessionSigningKey() { return createHmac('sha256', deviceToken).update('
 function validSession(req) { const value = req.headers.authorization || ''; const match = value.match(/^Bearer ([A-Za-z0-9_-]+)\.([0-9]+)$/); if (!match) return false; const expected = createHmac('sha256', sessionSigningKey()).update(match[2]).digest('base64url'); const a = Buffer.from(match[1]); const b = Buffer.from(expected); if (a.length !== b.length || !timingSafeEqual(a, b)) return false; return Number(match[2]) > Date.now(); }
 function checkLoginRate(req) { const now = Date.now(); const key = req.socket.remoteAddress || 'unknown'; const current = loginAttempts.get(key); if (!current || now - current.startedAt > LOGIN_WINDOW_MS) { loginAttempts.set(key, { startedAt: now, count: 1 }); return; } if (current.count >= LOGIN_MAX_ATTEMPTS) throw Object.assign(new Error('Too many unlock attempts. Try again in a few minutes.'), { status: 429, retryAfter: Math.ceil((LOGIN_WINDOW_MS - (now - current.startedAt)) / 1000) }); current.count += 1; }
 const routes = new Map([
- ['GET /api/health', async () => ({ ok: true, service: 'Digital Computer OS', version: APP_VERSION, mode: 'simulated', capabilities: ['virtual-files', 'safe-terminal', 'process-simulator', 'backup-export'] })],
+ ['GET /api/health', async () => ({ ok: true, service: 'Digital Computer OS', version: APP_VERSION, ...(await getCapabilities()) })],
  ['POST /api/auth/login', async (req) => { checkLoginRate(req); await ensureToken(); const { token } = await body(req); const a = Buffer.from(String(token || '')); const b = Buffer.from(deviceToken); if (a.length !== b.length || !timingSafeEqual(a, b)) throw Object.assign(new Error('Invalid device token.'), { status: 401 }); loginAttempts.delete(req.socket.remoteAddress || 'unknown'); const expires = String(Date.now() + 12 * 60 * 60 * 1000); const signed = createHmac('sha256', sessionSigningKey()).update(expires).digest('base64url'); return { sessionToken: `${signed}.${expires}` }; }],
- ['GET /api/state', getSnapshot],
+	 ['GET /api/state', getSnapshot],
+	 ['GET /api/capabilities', getCapabilities],
  ['POST /api/terminal', async (req) => runSafeCommand((await body(req)).command)],
  ['GET /api/files', async () => ({ files: await listFiles() })],
  ['POST /api/files/read', async (req) => readVirtualFile((await body(req)).path)],
