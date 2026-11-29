@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#17131f">
+  <meta name="description" content="Unified local-first Digital Computer OS control center.">
+  <title>Digital Computer OS · Master Control Center</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/control-center.css">
+  <script type="module" src="/control-center.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="/"><span class="brand-mark">DC</span><span>Digital Computer <b>OS</b></span></a>
+      <div class="side-label">MASTER CONTROL</div>
+      <nav id="navigation" aria-label="Control center pages">
+        <button class="nav-item active" data-page="overview"><span>◫</span>Overview</button>
+        <button class="nav-item" data-page="computer"><span>▦</span>Computer</button>
+        <button class="nav-item" data-page="processes"><span>⠿</span>Processes & apps</button>
+        <button class="nav-item" data-page="files"><span>▤</span>File manager</button>
+        <button class="nav-item" data-page="terminal"><span>›_</span>Safe terminal</button>
+        <button class="nav-item" data-page="storage"><span>◩</span>Storage & snapshots</button>
+        <button class="nav-item" data-page="network"><span>⌁</span>Network</button>
+        <button class="nav-item" data-page="services"><span>◇</span>Services</button>
+        <button class="nav-item" data-page="ai"><span>✳</span>AI assistant</button>
+        <button class="nav-item" data-page="architecture"><span>▥</span>Architecture</button>
+        <button class="nav-item" data-page="security"><span>⬡</span>Security</button>
+        <button class="nav-item" data-page="automation"><span>↻</span>Automation</button>
+        <button class="nav-item" data-page="updates"><span>⇧</span>Updates</button>
+        <button class="nav-item" data-page="settings"><span>⚙</span>Settings</button>
+      </nav>
+      <div class="sidebar-bottom"><span class="online-dot"></span><span><b>LOCAL NODE</b><small>Loopback-first control</small></span></div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div><a href="/" class="back-link">← Existing desktop</a><span class="crumb"> / MASTER CONTROL CENTER</span></div>
+        <div class="top-actions"><span class="mode-chip">SIMULATOR · v0.9.0</span><button id="refresh" class="button secondary">Refresh</button><button id="lock" class="button danger">Lock</button></div>
+      </header>
+      <section class="page-wrap">
+        <div class="page-title"><div><p class="eyebrow">DIGITAL COMPUTER OS / COMMAND LAYER</p><h1 id="page-heading">Overview</h1><p id="page-subtitle">One control surface for your local digital workspace.</p></div><span id="connection-state" class="state-pill">Checking connection…</span></div>
+        <section id="access-panel" class="panel access-panel" hidden>
+          <h2>Unlock your local workspace</h2><p>Enter the private device token created by the Termux installer. It is exchanged for a short-lived browser session.</p>
+          <form id="unlock-form"><input id="device-token" type="password" autocomplete="current-password" placeholder="Private device access token" required><button class="button primary">Unlock control center</button></form>
+          <p class="muted">The token is sent only to this local server. Never paste it into GitHub, issues, or chat.</p>
+        </section>
+        <div id="notice" class="notice" role="status">Simulated CPU, memory, processes and network adapters are not physical Android hardware controls.</div>
+        <div id="page-content" aria-live="polite"></div>
+        <footer>Digital Computer OS · local-first · safe actions require confirmation · no host shell</footer>
+      </section>
+    </main>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <dialog id="confirm-dialog"><form method="dialog"><h2 id="confirm-title">Confirm action</h2><p id="confirm-message"></p><div class="dialog-actions"><button value="cancel" class="button secondary">Cancel</button><button id="confirm-yes" value="confirm" class="button danger">Confirm</button></div></form></dialog>
+</body>
+</html>
