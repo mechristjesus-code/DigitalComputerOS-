@@ -29,6 +29,19 @@ test('snapshot store writes private immutable files and verifies SHA-256 integri
   }
 });
 
+test('snapshot IDs cannot overwrite an existing snapshot', async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'dcos-snapshots-'));
+  try {
+    const first = await createSnapshot(makeBackup(), { directory, id: idFor(9) });
+    const changed = makeBackup();
+    changed.state.files['/readme.txt'] = 'replacement';
+    await assert.rejects(createSnapshot(changed, { directory, id: idFor(9) }), /already exists/);
+    assert.deepEqual((await readSnapshot(first.id, { directory })).backup, makeBackup());
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test('snapshot store reports corrupted entries and blocks reads/restores', async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), 'dcos-snapshots-'));
   try {
