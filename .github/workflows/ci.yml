@@ -9,33 +9,58 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: dcos-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
+    name: Tests (Node ${{ matrix.node }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24, 26]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 22
-      - name: Verify JavaScript syntax
-        run: |
-          node --check server.mjs
-          node --check lib/computer-core.mjs
-          node --check lib/plugin-registry.mjs
-          node --check lib/plugin-intents.mjs
-          node --check lib/runtime-diagnostics.mjs
-          node --check lib/system-architecture.mjs
-          bash -n scripts/upgrade-termux.sh
-          node --check scripts/diagnose.mjs
-          node --check public/app.js
-          node --check public/workspace-editor.js
-      - name: Run simulator unit tests
+          node-version: ${{ matrix.node }}
+      - name: Install from lockfile
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Verify JavaScript and Termux shell syntax
+        run: npm run check
+      - name: Run simulator regression and integration tests
         run: npm test
       - name: Build a clean fixture backup (not phone data)
         run: npm run backup:fixture
       - name: Upload fixture snapshot
+        if: matrix.node == 22
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: dcos-simulator-fixture-${{ github.run_number }}
           path: test-artifacts/state-fixture.json
           retention-days: 7
+
+  supply-chain:
+    name: Dependency audit and SBOM
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      - name: Install from lockfile
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Audit dependency tree
+        run: npm audit --audit-level=high
+      - name: Generate SPDX software bill of materials
+        run: npm sbom --sbom-format=spdx > dcos-sbom.spdx.json
+      - name: Upload software bill of materials
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: dcos-sbom-${{ github.sha }}
+          path: dcos-sbom.spdx.json
+          retention-days: 30

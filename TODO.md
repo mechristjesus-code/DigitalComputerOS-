@@ -1,35 +1,32 @@
 # TODO
 
-- [x] **Inline desktop terminal and file manager:** Put the virtual file browser/editor and safe command terminal directly in the web desktop as usable interactive components, with accessible responsive layout and clear virtual/simulated boundaries.
-- [x] **GitHub clone and Termux installer:** Provide a one-command installer that installs Termux prerequisites where possible, clones or updates the chosen GitHub repository, prepares private runtime state and access credentials, and explains start/stop/local browser usage.
-- [x] **Protect API operations:** Require a per-install device token for state, process, workspace, backup and assistant APIs; issue only short session credentials after token verification, and keep token files out of Git.
-- [x] **Project documentation and structure:** Document the complete repository tree, clone-and-run Termux flow, configurable repository URL and port, simulated/virtual boundaries, security and backup behavior.
-- [x] **Verify and checkpoint:** Run syntax and API checks, validate authentication and file/terminal behaviors, and update the local runtime. A Git commit/push remains an explicit operator action.
+## v0.5 delivered
 
-## v0.2 delivered
+- [x] Seven-layer read-only architecture catalog with available/planned classifications.
+- [x] Authenticated GET /api/architecture endpoint.
+- [x] Package, lockfile, server, and dashboard release version alignment at 0.5.0.
+- [x] Termux fast-forward updater with Git bundle and simulator-state backups.
+- [x] Unit and HTTP integration coverage for architecture and authentication.
 
-- Dedicated optional AI status assistant panel with clear read-only boundaries.
-- Lock workspace action, keyboard shortcut (`Ctrl/Cmd+K`), file deletion for non-protected files, and stronger empty/error states.
-- Login throttling, retry hints, graceful SIGTERM/SIGINT shutdown, and a `npm run check` syntax gate.
+## GitHub platform integration
 
-## v0.3 enhancement pass
+- [x] Node.js 22/24/26 CI matrix.
+- [x] Dependency audit and SPDX SBOM artifact.
+- [x] Tag-to-package-version validation.
+- [x] Release source archive and SHA-256 checksum asset.
+- [x] GitHub issue security/documentation contact links.
+- [x] Document observed GitHub feature status and owner-only activation steps.
+- [ ] Owner: enable Discussions and configure categories if wanted.
+- [ ] Owner: enable Dependabot security updates, secret scanning, and push protection if available.
+- [ ] Owner: protect main with reviewed required status checks and no force-push/deletion.
+- [ ] Owner: review Pages decision; keep disabled for the local-first server app.
+- [ ] Owner: create a Projects board if desired.
 
-- Added process and virtual-file filtering for larger workspaces.
-- Added safe new-file path editing with protected baseline handling.
-- Added versioned health metadata and advertised simulator capabilities.
-- Added a release-level syntax gate and runtime smoke verification.
+## Next product milestones
 
-## v0.4 progress
-
-- [x] Atomic virtual-file rename with preserved content, metadata and file count.
-- [x] File type and modification metadata with honest null fallback for legacy files.
-- [x] Unsaved-edit tracking, discard action and edit-loss confirmation.
-- [x] Serialized state mutations plus authenticated rename route tests.
-- [x] Complete HTTP integration harness (login throttling, request limits, shutdown).
-- [x] Shared capability manifest and authenticated capability endpoint.
-- [x] Bounded activity filtering for file, process, and system events.
-- [x] Versioned backup migrations, dry-run restore preview, and portability diagnostics.
-- [x] Codespaces, Copilot, Dependabot, CodeQL, issue forms, PR templates, safe labeler, and release automation.
-- [x] Implement and validate the reviewed data-only plugin registry, typed intent allowlist, explicit confirmation flow, and authenticated registry endpoint. Design/specification: `docs/V0.4-PLUGIN-REGISTRY-DESIGN.md` and `docs/PLUGIN-MANIFEST-SPEC.md`.
-- [x] Resolve assistant response timeout/size validation, immutable GitHub Action pins, and dependency lockfile hardening items.
-- [ ] Align version metadata before the v0.4 release candidate/tag.
+- [ ] Implement real modular service boundaries behind the v0.5 architecture catalog.
+- [ ] Add a computer resource/process abstraction while keeping simulator telemetry explicitly labeled.
+- [ ] Design an isolated VM profile and disk/network adapter interface before implementing any hypervisor.
+- [ ] Add a storage adapter and verified snapshot/restore tests without changing existing backup schemas.
+- [ ] Add local AI provider interface with no shell tools, explicit user confirmation, and secret isolation.
+- [ ] Add opt-in hardware diagnostics that distinguish Android/Termux host metrics from simulated machine metrics.
