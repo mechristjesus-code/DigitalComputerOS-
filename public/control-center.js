@@ -1,0 +1,135 @@
+const $ = (s, root=document) => root.querySelector(s);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const state = { page:'overview', files:[], selectedFile:null, fileContent:'', fileDirty:false, snapshots:[], snapshotPreview:null, backupPreview:null, cache:{} };
+const pageMeta = {
+ overview:['Overview','One control surface for your local digital workspace.'],
+ computer:['Computer','Inspect simulated resources separately from opt-in host diagnostics.'],
+ processes:['Processes & apps','Manage only the simulator process catalog.'],
+ files:['File manager','Edit text files inside the app-owned virtual workspace.'],
+ terminal:['Safe terminal','Run predefined simulator commands only. No host shell.'],
+ storage:['Storage & snapshots','Inspect virtual files, export backups, and manage verified local snapshots.'],
+ network:['Network','Inspect loopback and runtime diagnostics without changing device networking.'],
+ services:['Services','Review the registered service catalog and dependency information.'],
+ ai:['AI assistant','Ask read-only questions about the simulated computer.'],
+ architecture:['Architecture','Explore implemented and planned system layers.'],
+ security:['Security','Review authentication boundaries and data-protection controls.'],
+ automation:['Automation','Review automation capability and current integration limits.'],
+ updates:['Updates','Review the safe Termux upgrade workflow.'],
+ settings:['Settings','Manage this browser session and view local configuration.']
+};
+function toast(message){const el=$('#toast');el.textContent=message;el.classList.add('show');clearTimeout(state.toastTimer);state.toastTimer=setTimeout(()=>el.classList.remove('show'),2600);}
+function token(){return sessionStorage.getItem('dc_access_token')||'';}
+async function api(url, options={}){
+ const response=await fetch(url,{...options,headers:{...(options.body?{'Content-Type':'application/json'}:{}),...(token()?{Authorization:'Bearer '+token()}:{}),...(options.headers||{})}});
+ const data=await response.json().catch(()=>({}));
+ if(response.status===401){sessionStorage.removeItem('dc_access_token');showLock();throw new Error(data.error||'Workspace locked.');}
+ if(!response.ok)throw new Error(data.error||('Request failed ('+response.status+')'));
+ return data;
+}
+function showLock(){document.body.classList.add('locked');$('#access-panel').hidden=false;$('#connection-state').textContent='LOCKED';}
+function showUnlocked(){document.body.classList.remove('locked');$('#access-panel').hidden=true;$('#connection-state').textContent='CONNECTED · LOCAL';}
+function setPage(page){
+ if(!pageMeta[page])return;state.page=page;$('#page-heading').textContent=pageMeta[page][0];$('#page-subtitle').textContent=pageMeta[page][1];
+ document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.page===page));
+ renderPage();
+}
+function cardMetric(label,value,sub,bar){return '<article class="metric"><div class="label">'+esc(label)+'</div><strong>'+esc(value)+'</strong><small>'+esc(sub)+'</small>'+(bar===undefined?'':'<div class="bar"><i style="width:'+Math.max(0,Math.min(100,Number(bar)||0))+'%"></i></div>')+'</article>';}
+function panel(title,body){return '<section class="panel"><h2>'+title+'</h2>'+body+'</section>';}
+function empty(text){return '<div class="empty">'+esc(text)+'</div>';}
+function statusTag(text,kind=''){return '<span class="tag '+kind+'">'+esc(text)+'</span>';}
+function renderOverview(){
+ const s=state.cache.state||{},sys=s.system||{},res=state.cache.resources||{},services=state.cache.services||{};
+ return '<div class="grid metrics">'+cardMetric('SIMULATED CPU',sys.cpu==null?'—':sys.cpu+'%','Virtual engine only',sys.cpu)+cardMetric('SIMULATED MEMORY',sys.memory==null?'—':sys.memory+'%','Virtual memory model',sys.memory)+cardMetric('RUNNING PROCESSES',(s.processes||[]).filter(p=>p.status==='running').length,'Simulator processes')+cardMetric('VIRTUAL FILES',sys.fileCount??'—','Workspace-only storage')+'</div>'+
+ '<div class="grid two">'+panel('System status','<div class="list-row"><span>Application mode</span>'+statusTag(sys.mode||'unknown','warn')+'</div><div class="list-row"><span>Service registry</span>'+statusTag(services.status||'not loaded')+'</div><div class="list-row"><span>Architecture layers</span>'+esc((state.cache.architecture?.layers||[]).length||'—')+'</div><div class="list-row"><span>Snapshot retention</span>10 verified local snapshots</div><div class="actions"><button class="button primary" data-go="computer">Inspect computer</button><button class="button" data-go="storage">Open snapshots</button></div>')+
+ panel('Quick launch','<div class="actions"><button class="button" data-process="studio" data-action="launch">Launch Project Studio</button><button class="button" data-process="notes" data-action="launch">Launch Notes</button><button class="button" data-go="files">File manager</button><button class="button" data-go="terminal">Safe terminal</button><button class="button" data-go="ai">AI assistant</button></div>')+'</div>'+
+ panel('System activity','<div class="list">'+(s.activity||[]).slice(0,8).map(a=>'<div class="list-row"><span>'+esc(a.text)+'</span><small class="muted">'+esc(a.time||'')+'</small></div>').join('')+'</div>');
+}
+function renderComputer(){
+ const sys=state.cache.state?.system||{},r=state.cache.resources||{},h=state.cache.host||{};
+ return '<div class="grid metrics">'+cardMetric('SIMULATED CPU',sys.cpu==null?'—':sys.cpu+'%','Not physical CPU telemetry',sys.cpu)+cardMetric('SIMULATED MEMORY',sys.memory==null?'—':sys.memory+'%','Not Android RAM telemetry',sys.memory)+cardMetric('VIRTUAL STORAGE',sys.storageUsed??'—','Bytes in virtual workspace')+cardMetric('UPTIME',sys.uptimeSeconds==null?'—':sys.uptimeSeconds+' sec','Simulator uptime')+'</div>'+
+ '<div class="grid two">'+panel('Virtual resource model','<pre class="terminal">'+esc(JSON.stringify(r,null,2))+'</pre>')+panel('Opt-in host diagnostics','<p>Collected only when requested. This endpoint is designed to omit host identifiers, file paths, environment variables, network addresses and process listings.</p><pre class="terminal">'+esc(JSON.stringify(h,null,2))+'</pre>')+'</div>';
+}
+function renderProcesses(){
+ const list=state.cache.state?.processes||[];
+ return panel('Process manager','<div class="table-wrap"><table><thead><tr><th>PROCESS</th><th>TYPE</th><th>STATUS</th><th>SIM CPU</th><th>SIM MEMORY</th><th>ACTION</th></tr></thead><tbody>'+list.map(p=>'<tr><td>'+esc(p.name)+'<br><small class="muted">'+esc(p.id)+'</small></td><td>'+esc(p.kind)+'</td><td>'+statusTag(p.status,p.status==='running'?'':'warn')+'</td><td>'+esc(p.cpu)+'%</td><td>'+esc(p.memory)+' MB</td><td>'+(p.kind==='system'?'<small class="muted">Protected</small>':p.status==='running'?'<button class="button danger" data-process="'+esc(p.id)+'" data-action="stop">Stop</button>':'<button class="button" data-process="'+esc(p.id)+'" data-action="launch">Launch</button>')+'</td></tr>').join('')+'</tbody></table></div><p>These are simulator processes. They do not represent Android apps or host processes.</p>');
+}
+function renderFiles(){
+ return panel('Virtual workspace','<div class="form-row"><button class="button primary" id="new-file">＋ New text file</button><button class="button" id="reload-files">Refresh files</button></div><div class="file-layout"><div class="file-list">'+(state.files.length?state.files.map(f=>'<button class="file-choice '+(state.selectedFile===f.path?'active':'')+'" data-file="'+esc(f.path)+'">'+esc(f.path)+' <small class="muted">('+esc(f.size)+' B)</small></button>').join(''):empty('No virtual files found.'))+'</div><div><div class="form-row"><input id="file-path" placeholder="/projects/new-note.md" value="'+esc(state.selectedFile||'')+'"><button class="button" id="read-file" '+(!state.selectedFile?'disabled':'')+'>Open</button></div><textarea id="file-content" class="editor" placeholder="Select a file or create a new text file…">'+esc(state.fileContent)+'</textarea><div class="actions"><button class="button primary" id="save-file">Save</button><button class="button danger" id="delete-file" '+(!state.selectedFile?'disabled':'')+'>Delete</button></div><p>Only app-owned virtual text files are accessible. Maximum 100 files and 32,000 bytes per file. The protected /readme.txt cannot be deleted or renamed.</p></div></div>');
+}
+function renderTerminal(){return panel('Safe simulator console','<div id="terminal-output" class="terminal">DC / OS SAFE CONSOLE · type help\nNo host shell is available.</div><form id="terminal-form" class="terminal-form"><input id="terminal-command" maxlength="160" placeholder="help, status, process list, files list" autocomplete="off"><button class="button primary">Run</button></form><p>Allowed commands: help, status, process list, process start ID, process stop ID, files list, clear.</p>');}
+function renderStorage(){
+ const snaps=state.snapshots;
+ return '<div class="grid two">'+panel('Virtual storage','<div class="metric"><div class="label">VIRTUAL FILE COUNT</div><strong>'+esc(state.cache.state?.system?.fileCount??'—')+'</strong><small>Workspace JSON store, not phone storage</small></div><div class="actions"><button class="button" data-go="files">Browse files</button><button class="button primary" id="export-backup">Export workspace backup</button><label class="button">Preview backup import<input id="backup-file" type="file" accept=".json,application/json" hidden></label></div><div id="backup-preview"></div>')+panel('Verified snapshots','<div class="actions"><button class="button primary" id="create-snapshot">＋ Create snapshot</button><button class="button" id="refresh-snapshots">Refresh list</button></div><div id="snapshot-list">'+(snaps.length?snaps.map(s=>'<article class="snapshot-card"><b>'+esc(s.id)+'</b><p class="muted">'+esc(s.createdAt)+' · '+esc(s.sizeBytes)+' bytes</p><code>SHA-256 '+esc(s.sha256)+'</code><div class="actions"><button class="button" data-preview-snapshot="'+esc(s.id)+'">Preview</button></div></article>').join(''):empty('No snapshots recorded yet.'))+'</div><div id="snapshot-preview"></div>')+'</div>';
+}
+function renderNetwork(){
+ const d=state.cache.diagnostics||{},h=state.cache.host||{};
+ return '<div class="grid two">'+panel('Runtime / listener diagnostics','<pre class="terminal">'+esc(JSON.stringify(d,null,2))+'</pre>')+panel('Host information','<pre class="terminal">'+esc(JSON.stringify(h,null,2))+'</pre>')+'</div><div class="notice">This panel reports local runtime diagnostics only. It does not scan Wi-Fi, change network settings, open ports, or expose the phone to the internet.</div>';
+}
+function renderServices(){
+ const s=state.cache.services||{};
+ return panel('Service registry','<p>Descriptive service metadata and dependency relationships. This is not a host daemon manager.</p><div class="list">'+(s.services||[]).map(x=>'<div class="list-row"><span><b>'+esc(x.name||x.id)+'</b><br><small class="muted">'+esc(x.description||x.id)+'</small></span>'+statusTag(x.status||x.state||'registered')+'</div>').join('')+'</div><pre class="terminal">'+esc(JSON.stringify({status:s.status,summary:s.summary},null,2))+'</pre>');
+}
+function renderAI(){return panel('Read-only AI assistant','<p>Ask about the simulator status. The assistant has no shell, filesystem, process, network or restore tools. Provider credentials remain server-side and are never sent to the browser.</p><form id="ai-form" class="form-row"><input id="ai-question" maxlength="500" placeholder="Explain the current simulated memory usage"><button class="button primary">Ask</button></form><div id="ai-answer" class="terminal">Assistant responses appear here. If no provider is configured, the server reports that honestly.</div>');}
+function renderArchitecture(){
+ const data=state.cache.architecture||{},layers=data.layers||[];
+ return panel('System architecture','<p>Each component is identified as implemented or planned. Planned components are not represented as working features.</p><div class="grid two">'+layers.map(l=>'<article class="snapshot-card"><h3>'+esc(l.name||l.id)+'</h3><p>'+esc(l.description||'')+'</p>'+statusTag(l.status||'unspecified',(l.status||'').toLowerCase()==='available'?'':'warn')+'</article>').join('')+'</div><pre class="terminal">'+esc(JSON.stringify(data,null,2))+'</pre>');
+}
+function renderSecurity(){return '<div class="grid two">'+panel('Active session','<div class="list-row"><span>Authentication</span>'+statusTag(token()?'Session token present':'Locked',token()?'':'warn')+'</div><div class="list-row"><span>Token storage</span>Browser sessionStorage</div><div class="list-row"><span>Session lifetime</span>12 hours (server policy)</div><div class="actions"><button class="button danger" data-action="lock">Lock this workspace</button></div>')+panel('Protection boundaries','<ul class="muted"><li>API routes require an authenticated session.</li><li>Default listener is 127.0.0.1.</li><li>Terminal commands are allowlisted; no host shell.</li><li>File manager is virtual workspace only.</li><li>Snapshots are local and digest-verified; SHA-256 is integrity detection, not a digital signature.</li><li>No secret values are displayed in this panel.</li></ul>')+'</div>';}
+function renderAutomation(){return panel('Automation capability','<div class="notice">No local automation scheduler API is exposed by this release.</div><p>Workflow scheduling, background jobs, event triggers, run history and task permissions are planned integration work. The GitHub Master Project Monitor is a separate ChatGPT automation and is not controlled from this local app.</p>'+statusTag('PLANNED','warn'));}
+function renderUpdates(){return panel('Safe updates','<p>The repository includes a staged Termux updater that requires a clean working tree, creates a Git bundle and simulator-state backup, fast-forwards only, and runs the full validation gate.</p><pre class="terminal">npm run diagnose\nnpm run check:all\nnpm run upgrade:termux</pre><p>Review the updater before running it. This browser page cannot fetch, install, commit, push, or change GitHub branches.</p>'+statusTag('Manual owner approval required','warn'));}
+function renderSettings(){return panel('Browser & local settings','<div class="list-row"><span>Interface version</span>Control Center v1.0 preview</div><div class="list-row"><span>API origin</span>'+esc(location.origin)+'</div><div class="list-row"><span>Session state</span>'+statusTag(token()?'Unlocked':'Locked',token()?'':'warn')+'</div><div class="actions"><button class="button" id="refresh-all">Refresh all data</button><button class="button danger" data-action="lock">Lock session</button></div><p>Theme and device-level Android settings are not modified by this application.</p>');}
+function renderPage(){
+ const render={overview:renderOverview,computer:renderComputer,processes:renderProcesses,files:renderFiles,terminal:renderTerminal,storage:renderStorage,network:renderNetwork,services:renderServices,ai:renderAI,architecture:renderArchitecture,security:renderSecurity,automation:renderAutomation,updates:renderUpdates,settings:renderSettings};
+ $('#page-content').innerHTML=render[state.page]();
+}
+async function loadCore(){
+ const tasks=[['state','/api/state'],['resources','/api/resources'],['services','/api/services'],['architecture','/api/architecture']];
+ await Promise.all(tasks.map(async([key,url])=>{try{state.cache[key]=await api(url);}catch(e){state.cache[key]={error:e.message};}}));
+ if(state.page==='computer'||state.page==='network'){for(const [key,url] of [['host','/api/host/diagnostics'],['diagnostics','/api/diagnostics']]){try{state.cache[key]=await api(url);}catch(e){state.cache[key]={error:e.message};}}}
+ try{const d=await api('/api/snapshots');state.snapshots=d.snapshots||[];}catch{}
+ try{const d=await api('/api/files');state.files=d.files||[];}catch{}
+ renderPage();
+}
+async function refreshPage(){if(!token()){showLock();return;}showUnlocked();await loadCore();$('#connection-state').textContent='CONNECTED · LOCAL';}
+async function unlockSubmit(event){event.preventDefault();const value=$('#device-token').value;try{const result=await api('/api/auth/login',{method:'POST',body:JSON.stringify({token:value})});sessionStorage.setItem('dc_access_token',result.sessionToken);$('#device-token').value='';showUnlocked();toast('Workspace unlocked');await refreshPage();}catch(e){toast(e.message);}}
+async function processAction(id,action){if(!confirm((action==='launch'?'Launch ':'Apply '+action+' to ')+id+' in the simulator?'))return;try{await api('/api/process',{method:'POST',body:JSON.stringify({id,action})});toast('Simulator process updated');await refreshPage();}catch(e){toast(e.message);}}
+async function refreshFiles(){const d=await api('/api/files');state.files=d.files||[];renderPage();}
+async function selectFile(path){try{const d=await api('/api/files/read',{method:'POST',body:JSON.stringify({path})});state.selectedFile=d.path;state.fileContent=d.content;state.fileDirty=false;renderPage();}catch(e){toast(e.message);}}
+async function saveFile(){const path=$('#file-path').value.trim(),content=$('#file-content').value;if(!path){toast('Enter an absolute virtual path');return;}try{await api('/api/files',{method:'PUT',body:JSON.stringify({path,content})});state.selectedFile=path;state.fileContent=content;state.fileDirty=false;await refreshFiles();toast('Virtual file saved');}catch(e){toast(e.message);}}
+async function deleteFile(){const path=state.selectedFile;if(!path||!confirm('Delete virtual file '+path+'? This cannot be undone without a backup.'))return;try{await api('/api/files?path='+encodeURIComponent(path),{method:'DELETE'});state.selectedFile=null;state.fileContent='';await refreshFiles();toast('Virtual file deleted');}catch(e){toast(e.message);}}
+async function runTerminal(event){event.preventDefault();const input=$('#terminal-command').value.trim();if(!input)return;const out=$('#terminal-output');try{const d=await api('/api/terminal',{method:'POST',body:JSON.stringify({command:input})});out.textContent+='\n$ '+input+'\n'+(d.output||'');}catch(e){out.textContent+='\n$ '+input+'\nERROR: '+e.message;}out.scrollTop=out.scrollHeight;$('#terminal-command').value='';}
+async function exportBackup(){try{const data=await api('/api/backup');const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='dcos-workspace-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(a.href);toast('Workspace backup exported');}catch(e){toast(e.message);}}
+async function createSnapshot(){try{await api('/api/snapshots',{method:'POST'});await refreshPage();toast('Verified local snapshot created');}catch(e){toast(e.message);}}
+async function previewSnapshot(id){try{const p=await api('/api/snapshots/preview',{method:'POST',body:JSON.stringify({id})});state.snapshotPreview=p;const root=$('#snapshot-preview');root.innerHTML='<article class="snapshot-card"><b>Preview: '+esc(p.id)+'</b><p>Integrity: '+(p.integrityValid?'VALID':'INVALID')+'</p><code>'+esc(p.sha256)+'</code><pre class="terminal">'+esc(JSON.stringify(p.preview,null,2))+'</pre><button class="button danger" id="restore-snapshot" '+(!p.integrityValid?'disabled':'')+'>Restore this snapshot</button></article>';$('#restore-snapshot')?.addEventListener('click',async()=>{if(!confirm('Restore this snapshot? A pre-restore safety snapshot will be created first.'))return;try{await api('/api/snapshots/restore',{method:'POST',body:JSON.stringify({id:p.id,confirmRestore:true,confirmDigest:p.sha256})});toast('Snapshot restored; safety snapshot created');state.snapshotPreview=null;await refreshPage();}catch(e){toast(e.message);}});}catch(e){toast(e.message);}}
+async function importBackupPreview(file){try{const data=JSON.parse(await file.text());const p=await api('/api/backup/preview',{method:'POST',body:JSON.stringify(data)});state.backupPreview=data;$('#backup-preview').innerHTML='<div class="snapshot-card"><b>Backup preview</b><pre class="terminal">'+esc(JSON.stringify(p,null,2))+'</pre><button id="import-backup-confirm" class="button danger">Confirm restore backup</button></div>';$('#import-backup-confirm').addEventListener('click',async()=>{if(!confirm('Import this backup into the virtual workspace? Existing workspace state will be replaced.'))return;try{await api('/api/backup',{method:'POST',body:JSON.stringify(state.backupPreview)});toast('Backup imported');state.backupPreview=null;await refreshPage();}catch(e){toast(e.message);}});}catch(e){toast('Backup preview failed: '+e.message);}}
+async function askAI(event){event.preventDefault();const q=$('#ai-question').value.trim();if(q.length<2)return;$('#ai-answer').textContent='Thinking…';try{const d=await api('/api/assistant',{method:'POST',body:JSON.stringify({question:q})});$('#ai-answer').textContent=d.answer||'No answer returned.';}catch(e){$('#ai-answer').textContent=e.message;}}
+document.addEventListener('click',async event=>{
+ const nav=event.target.closest('[data-page]');if(nav){setPage(nav.dataset.page);return;}
+ const go=event.target.closest('[data-go]');if(go){setPage(go.dataset.go);return;}
+ const proc=event.target.closest('[data-process]');if(proc){processAction(proc.dataset.process,proc.dataset.action);return;}
+ const preview=event.target.closest('[data-preview-snapshot]');if(preview){previewSnapshot(preview.dataset.previewSnapshot);return;}
+ const action=event.target.closest('[data-action]');if(action?.dataset.action==='lock'){sessionStorage.removeItem('dc_access_token');showLock();toast('Workspace locked');}
+});
+document.addEventListener('submit',event=>{if(event.target.id==='unlock-form')unlockSubmit(event);if(event.target.id==='terminal-form')runTerminal(event);if(event.target.id==='ai-form')askAI(event);});
+document.addEventListener('click',event=>{
+ if(event.target.id==='new-file'){state.selectedFile=null;state.fileContent='';renderPage();$('#file-path').focus();}
+ if(event.target.id==='reload-files')refreshFiles().catch(e=>toast(e.message));
+ if(event.target.id==='read-file')selectFile($('#file-path').value.trim());
+ if(event.target.id==='save-file')saveFile();
+ if(event.target.id==='delete-file')deleteFile();
+ if(event.target.id==='create-snapshot')createSnapshot();
+ if(event.target.id==='refresh-snapshots')refreshPage();
+ if(event.target.id==='export-backup')exportBackup();
+ if(event.target.id==='refresh-all'||event.target.id==='refresh')refreshPage().catch(e=>toast(e.message));
+});
+document.addEventListener('change',event=>{
+ if(event.target.id==='file-content')state.fileDirty=true;
+ if(event.target.id==='backup-file'&&event.target.files?.[0])importBackupPreview(event.target.files[0]);
+ if(event.target.matches('[data-file]'))selectFile(event.target.dataset.file);
+});
+$('#refresh').addEventListener('click',()=>refreshPage().catch(e=>toast(e.message)));
+$('#lock').addEventListener('click',()=>{sessionStorage.removeItem('dc_access_token');showLock();toast('Workspace locked');});
+$('#unlock-form').addEventListener('submit',unlockSubmit);
+$('#navigation').addEventListener('click',event=>{const b=event.target.closest('[data-page]');if(b)setPage(b.dataset.page);});
+if(token()){showUnlocked();refreshPage().catch(e=>toast(e.message));}else showLock();
+setPage('overview');
