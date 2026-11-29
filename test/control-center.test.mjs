@@ -84,3 +84,12 @@ test('app windows remain inside the simulator and use only the approved process 
   assert.match(js, /never launches an Android app/);
   assert.doesNotMatch(js, /\bwindow\.open\s*\(|\bchild_process\b|execSync|spawnSync/);
 });
+
+test('overview desktop shortcuts reflect pinned apps and persist a bounded layout preference', () => {
+  assert.match(js, /function renderDesktopShortcuts\(\)/);
+  assert.match(js, /id="workspace-layout"/);
+  assert.match(js, /dc_workspace_layout/);
+  assert.match(js, /desktop-shortcut-grid/);
+  assert.match(js, /data-open-app=/);
+  assert.match(js, /Manage pinned apps/);
+});
