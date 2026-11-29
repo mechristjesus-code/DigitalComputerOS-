@@ -2,7 +2,7 @@
 
 A local-first digital-computer simulator and web control desk. The repository is the blueprint; the phone or server that runs Node supplies the actual hardware. The CPU/RAM readings and processes are simulated, and the terminal can run only predefined simulator commands. The virtual file manager edits app-owned text files, not arbitrary Android files.
 
-## Current development target: v0.5.0
+## Current development target: v0.6.0
 
 The v0.5 development branch adds a read-only modular architecture catalog across computer, operating system, virtual machine, server, desktop, storage, and AI layers. It distinguishes implemented simulator features from planned components; it does not claim to provide a physical kernel, real VM, database server, remote access, or autonomous AI agents.
 
@@ -116,6 +116,10 @@ The included container configuration binds `0.0.0.0` for managed hosting. Privat
 ## License
 
 MIT; see `LICENSE`.
+
+## v0.6 modular service registry
+
+The authenticated `GET /api/services` endpoint exposes a validated service catalog and dependency graph for the Dashboard API, virtual workspace, and simulated network adapter. The existing `/api/state` service array remains compatible with the dashboard. This registry is descriptive metadata, not a host daemon manager. See [v0.6 service registry notes](docs/V0.6-SERVICE-REGISTRY.md).
 
 ## v0.5 modular architecture
 
