@@ -66,3 +66,21 @@ test('process manager provides client-side search and status filters without exp
   assert.match(js, /data-action="restart"/);
   assert.match(js, /Core system processes remain protected/);
 });
+
+test('app launcher catalogs approved simulator apps with search, categories, favorites and recents', () => {
+  for (const id of ['notes','studio','monitor']) assert.match(js, new RegExp("id:'" + id + "'"));
+  assert.match(js, /id="app-search"/);
+  assert.match(js, /id="app-category"/);
+  assert.match(js, /data-favorite=/);
+  assert.match(js, /dc_app_favorites/);
+  assert.match(js, /dc_recent_apps/);
+});
+test('app windows remain inside the simulator and use only the approved process API', () => {
+  assert.match(js, /function appWindow\(\)/);
+  assert.match(js, /data-open-app=/);
+  assert.match(js, /id="close-app-window"/);
+  assert.match(js, /async function launchAppWindow/);
+  assert.match(js, /\/api\/process/);
+  assert.match(js, /does not launch an Android app/);
+  assert.doesNotMatch(js, /\bwindow\.open\s*\(|\bchild_process\b|execSync|spawnSync/);
+});
