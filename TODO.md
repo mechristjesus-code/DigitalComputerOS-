@@ -1,5 +1,13 @@
 # TODO
 
+## v0.7 delivered in this branch
+
+- [x] Read-only resource model for simulated CPU, memory, virtual storage, and process allocation.
+- [x] Authenticated GET /api/resources endpoint.
+- [x] Bounded input validation and resource-model regression tests.
+- [x] Explicit distinction between simulated resource estimates and host hardware telemetry.
+- [x] No backup-schema changes, new dependencies, or Android permissions.
+
 ## v0.6 delivered
 
 - [x] Validated modular service registry with unique IDs, dependency references, cycle detection, and bounded definitions.
@@ -33,7 +41,7 @@
 ## Next product milestones
 
 - [x] Implement a validated service metadata boundary behind the v0.6 architecture catalog.
-- [ ] Add a computer resource/process abstraction while keeping simulator telemetry explicitly labeled.
+- [x] Add a computer resource/process abstraction while keeping simulator telemetry explicitly labeled.
 - [ ] Design an isolated VM profile and disk/network adapter interface before implementing any hypervisor.
 - [ ] Add a storage adapter and verified snapshot/restore tests without changing existing backup schemas.
 - [ ] Add local AI provider interface with no shell tools, explicit user confirmation, and secret isolation.
