@@ -67,7 +67,7 @@ function renderStorage(){
 }
 function renderNetwork(){
  const d=state.cache.diagnostics||{},h=state.cache.host||{};
- return '<div class="grid two">'+panel('Runtime / listener diagnostics','<pre class="terminal">'+esc(JSON.stringify(d,null,2))+'</pre>')+panel('Host information','<pre class="terminal">'+esc(JSON.stringify(h,null,2))+'</pre>')+'</div><div class="notice">This panel reports local runtime diagnostics only. It does not scan Wi-Fi, change network settings, open ports, or expose the phone to the internet.</div>';
+ return '<div class="grid two">'+panel('Runtime / listener diagnostics','<pre class="terminal">'+esc(JSON.stringify(d,null,2))+'</pre>')+panel('Opt-in host information','<p>Host diagnostics are fetched only after you explicitly request them.</p><div class="actions"><button class="button primary" id="load-host-diagnostics">Load host diagnostics</button></div><pre class="terminal">'+esc(h?JSON.stringify(h,null,2):'Not requested.')+'</pre>')+'</div><div class="notice">This panel reports local runtime diagnostics only. It does not scan Wi-Fi, change network settings, open ports, or expose the phone to the internet.</div>';
 }
 function renderServices(){
  const s=state.cache.services||{};
