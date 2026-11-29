@@ -6,7 +6,7 @@ A local-first digital-computer simulator and web control desk. The repository is
 
 The v0.5 development branch adds a read-only modular architecture catalog across computer, operating system, virtual machine, server, desktop, storage, and AI layers. It distinguishes implemented simulator features from planned components; it does not claim to provide a physical kernel, real VM, database server, remote access, or autonomous AI agents.
 
-The control deck includes a responsive virtual file manager, safe allowlisted terminal, simulated process manager, optional read-only status assistant, workspace lock control, backup import/export, process and file filtering, explicit virtual paths for new files, and a versioned `/api/health` endpoint. The baseline `/readme.txt` remains protected. All metrics and files remain simulated or workspace-local, and the server never executes a host shell.
+The control deck includes a responsive virtual file manager, safe allowlisted terminal, simulated process manager, searchable app launcher with pinned/recent apps and internal simulated windows, optional read-only status assistant, workspace lock control, backup import/export, process and file filtering, explicit virtual paths for new files, and a versioned `/api/health` endpoint. The baseline `/readme.txt` remains protected. All metrics and files remain simulated or workspace-local, and the server never executes a host shell.
 
 See the [v0.3 upgrade notes](docs/V0.3-UPGRADES.md) for delivered changes and verification details. The [v0.4 roadmap](docs/V0.4-ROADMAP.md) defines the next feature sequence, acceptance criteria, and explicit safety non-goals.
 
