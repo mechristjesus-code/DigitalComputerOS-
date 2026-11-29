@@ -37,3 +37,13 @@ test('planned-only integrations are disclosed instead of presented as working co
   assert.match(js, /cannot fetch, install, commit, push, or change GitHub branches/);
   assert.match(html + js, /not physical Android hardware controls/);
 });
+
+test('control center exposes additional simulator controls without expanding host privileges', () => {
+  assert.match(js, /data-action="restart"/);
+  assert.match(js, /id="rename-file"/);
+  assert.match(js, /\/api\/files\/rename/);
+  assert.match(js, /id="load-host-diagnostics"/);
+  assert.match(js, /async function loadHostDiagnostics/);
+  assert.match(js, /No host shell is available/);
+  assert.doesNotMatch(js, /\/api\/host\/diagnostics.*loadCore/s);
+});
