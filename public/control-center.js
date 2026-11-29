@@ -113,7 +113,7 @@ document.addEventListener('click',async event=>{
  const preview=event.target.closest('[data-preview-snapshot]');if(preview){previewSnapshot(preview.dataset.previewSnapshot);return;}
  const action=event.target.closest('[data-action]');if(action?.dataset.action==='lock'){sessionStorage.removeItem('dc_access_token');showLock();toast('Workspace locked');}
 });
-document.addEventListener('submit',event=>{if(event.target.id==='unlock-form')unlockSubmit(event);if(event.target.id==='terminal-form')runTerminal(event);if(event.target.id==='ai-form')askAI(event);});
+document.addEventListener('submit',event=>{if(event.target.id==='terminal-form')runTerminal(event);if(event.target.id==='ai-form')askAI(event);});
 document.addEventListener('click',event=>{
  if(event.target.id==='new-file'){if(state.fileDirty&&!confirm('Discard unsaved edits and start a new file?'))return;state.selectedFile=null;state.fileContent='';state.fileDirty=false;renderPage();$('#file-path').focus();}
  if(event.target.id==='reload-files')refreshFiles().catch(e=>toast(e.message));
@@ -129,11 +129,11 @@ document.addEventListener('input',event=>{if(event.target.id==='file-content')st
 document.addEventListener('change',event=>{
  if(event.target.id==='file-content')state.fileDirty=true;
  if(event.target.id==='backup-file'&&event.target.files?.[0])importBackupPreview(event.target.files[0]);
- if(event.target.matches('[data-file]'))selectFile(event.target.dataset.file);
+  
 });
 $('#refresh').addEventListener('click',()=>refreshPage().catch(e=>toast(e.message)));
 $('#lock').addEventListener('click',()=>{sessionStorage.removeItem('dc_access_token');showLock();toast('Workspace locked');});
 $('#unlock-form').addEventListener('submit',unlockSubmit);
-$('#navigation').addEventListener('click',event=>{const b=event.target.closest('[data-page]');if(b)setPage(b.dataset.page);});
+ 
 if(token()){showUnlocked();refreshPage().catch(e=>toast(e.message));}else showLock();
 setPage('overview');
