@@ -76,9 +76,10 @@ const routes = new Map([
    if (snapshot.sha256 !== confirmDigest) throw Object.assign(new Error('Restore confirmation digest does not match this snapshot.'), { status: 409 });
    await previewBackup(snapshot.backup);
    let safetySnapshot;
-   const restored = await importBackupWithCheckpoint(snapshot.backup, (currentBackup) => createSnapshot(currentBackup, { directory: path.join(DATA_DIR, 'snapshots') }));
-   safetySnapshot = (await listSnapshots({ directory: path.join(DATA_DIR, 'snapshots') })).find((item) => item.integrityValid && item.sha256 !== snapshot.sha256);
-   return { ...restored, restoredSnapshotId: snapshot.id, safetySnapshotId: safetySnapshot?.id ?? null, integrityValid: true };
+   const restored = await importBackupWithCheckpoint(snapshot.backup, async (currentBackup) => {
+     safetySnapshot = await createSnapshot(currentBackup, { directory: path.join(DATA_DIR, 'snapshots') });
+   });
+   return { ...restored, restoredSnapshotId: snapshot.id, safetySnapshotId: safetySnapshot.id, integrityValid: true };
  }],
 	 ['GET /api/status', async () => ({ service: 'Digital Computer OS', version: APP_VERSION, mode: 'simulated', pid: process.pid, startedAt: STARTED_AT, ...getRuntimeDiagnostics({ host: HOST, port: PORT }) })],
 	 ['GET /api/diagnostics', async () => getRuntimeDiagnostics({ host: HOST, port: PORT })],
