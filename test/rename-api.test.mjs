@@ -86,7 +86,7 @@ test('health and authenticated capabilities expose the same safe manifest', asyn
   const health = await request('/api/health', { authenticated: false });
   const capabilities = await request('/api/capabilities');
   assert.equal(health.status, 200);
-  assert.equal(health.body.version, '0.9.0');
+  assert.equal(health.body.version, '1.0.0-preview.1');
   assert.equal(capabilities.status, 200);
   assert.deepEqual(health.body.capabilities, capabilities.body.capabilities);
   assert.equal(capabilities.body.mode, 'simulated');

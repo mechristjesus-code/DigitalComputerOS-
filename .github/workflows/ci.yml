@@ -32,6 +32,15 @@ jobs:
         run: npm run check
       - name: Run simulator regression and integration tests
         run: npm test
+      - name: Build production container image
+        if: matrix.node == 22
+        run: docker build --tag dcos-ci:${{ github.sha }} .
+      - name: Validate Docker Compose deployment configuration
+        if: matrix.node == 22
+        run: |
+          node -e "require('node:fs').writeFileSync('.env', 'DCOS_ACCESS_TOKEN=' + require('node:crypto').randomBytes(48).toString('base64url') + '\n')"
+          docker compose config --quiet
+          rm -f .env
       - name: Build a clean fixture backup (not phone data)
         run: npm run backup:fixture
       - name: Upload fixture snapshot

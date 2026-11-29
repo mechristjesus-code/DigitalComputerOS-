@@ -1,12 +1,12 @@
 # Digital Computer OS
 
-A local-first digital-computer simulator and web control desk. The repository is the blueprint; the phone or server that runs Node supplies the actual hardware. The CPU/RAM readings and processes are simulated, and the terminal can run only predefined simulator commands. The virtual file manager edits app-owned text files, not arbitrary Android files.
+A portable digital-computer simulator and web control desk for Android Termux and persistent cloud hosting. The Node.js host runs the web service; the repository itself is not a running cloud computer. CPU/RAM/process allocations are simulated, and the terminal runs only predefined simulator commands. The virtual file manager edits app-owned text files, not arbitrary Android or host files.
 
-## Current development target: v0.9.0
+## Current development target: v1.0.0 preview
 
 The v0.5 development branch adds a read-only modular architecture catalog across computer, operating system, virtual machine, server, desktop, storage, and AI layers. It distinguishes implemented simulator features from planned components; it does not claim to provide a physical kernel, real VM, database server, remote access, or autonomous AI agents.
 
-The control deck includes a responsive virtual file manager, safe allowlisted terminal, simulated process manager, optional read-only status assistant, workspace lock control, backup import/export, process and file filtering, explicit virtual paths for new files, and a versioned `/api/health` endpoint. The baseline `/readme.txt` remains protected. All metrics and files remain simulated or workspace-local, and the server never executes a host shell.
+The control deck includes a responsive virtual file manager, safe allowlisted terminal, simulated process manager, searchable app launcher with pinned/recent apps and internal simulated windows, optional read-only status assistant, workspace lock control, backup import/export, process and file filtering, explicit virtual paths for new files, and a versioned `/api/health` endpoint. The baseline `/readme.txt` remains protected. All metrics and files remain simulated or workspace-local, and the server never executes a host shell.
 
 See the [v0.3 upgrade notes](docs/V0.3-UPGRADES.md) for delivered changes and verification details. The [v0.4 roadmap](docs/V0.4-ROADMAP.md) defines the next feature sequence, acceptance criteria, and explicit safety non-goals.
 
@@ -19,7 +19,9 @@ The repository also includes a conservative GitHub developer-workflow baseline: 
 DigitalComputerOS/
 ├── server.mjs                 # HTTP server, API authentication and routes
 ├── package.json               # zero-dependency Node app commands
-├── Dockerfile                 # container packaging (add secure persistent storage before production use)
+├── Dockerfile                 # non-root cloud container with persistent data volume and health check
+├── docker-compose.yml         # self-hosted deployment with named persistent volume
+├── render.yaml                # Render Blueprint; paid single-instance persistent service
 ├── LICENSE
 ├── README.md
 ├── plan.md                    # design and implementation architecture
@@ -118,6 +120,14 @@ Only `help`, `status`, `process list`, `process start ID`, `process stop ID`, an
 
 The included container configuration binds `0.0.0.0` for managed hosting. Private site visibility does not automatically gate `/api/*`. Before public deployment, configure secure persistent token provisioning, TLS, rate limiting, backup persistence and an explicit production security review. Never publish a local device token or runtime data file.
 
+## Persistent cloud deployment
+
+The project now includes a production container, Docker Compose configuration, and a Render Blueprint. The cloud runtime can keep the virtual workspace and verified snapshot history on a persistent data volume across container restarts. Production startup requires a private access token; the Render Blueprint generates one and disables automatic deploys. The cloud service still runs the simulator: its terminal is not a host shell and its CPU/RAM/process values are not physical hardware telemetry.
+
+**Render uses a paid Starter service plus a persistent disk.** Review current provider pricing before creating it. No cloud service is deployed by a GitHub commit. For setup, token handling, backups, and the self-hosted Docker option, read [Cloud deployment and persistent runtime](docs/CLOUD-DEPLOYMENT.md).
+
+For production, set `DCOS_DATA_DIR` to a persistent mounted volume. Both the server's authentication token storage and the virtual computer state/snapshot store use that directory. Local Termux defaults remain under the repository's ignored `data/` folder. The production runtime refuses to start without a provisioned access token of at least 32 bytes.
+
 ## License
 
 MIT; see `LICENSE`.
@@ -148,3 +158,10 @@ The authenticated `GET /api/host/diagnostics` endpoint reports a small on-demand
 ## v0.9 verified virtual snapshots
 
 The authenticated snapshot API adds local point-in-time history without changing existing backup schema 1 or 2. Create a snapshot with `POST /api/snapshots`, list history with `GET /api/snapshots`, and inspect a non-mutating restore preview with `POST /api/snapshots/preview` and a snapshot ID. A restore requires `confirmRestore: true` plus the exact SHA-256 digest returned by preview. The core serializes the pre-restore safety snapshot and restore as one operation, preventing intervening workspace writes from being lost. The local `data/snapshots/` store retains the newest 10 snapshots, each up to 5 MiB, and reports corrupted entries as invalid while blocking their restore. SHA-256 detects payload changes but is not a digital signature against an attacker who can rewrite both data and digest. No snapshot is uploaded or synced. See [v0.9 verified snapshot notes](docs/V0.9-VERIFIED-SNAPSHOTS.md).
+
+
+## v1.0 Master Control Center preview
+
+A separate phone-responsive control surface is available at `/control-center.html`. It adds pages for overview, simulated computer resources, process/app controls, the virtual file manager, safe terminal, backup and verified snapshots, runtime/network diagnostics, service catalog, read-only AI assistant, architecture, security boundaries, automation status, updates, and browser settings. The existing desktop remains available at `/` and now links to the new page. The control center reuses existing authenticated APIs and adds no server routes or npm runtime dependencies. See [v1.0 Master Control Center documentation](docs/V1.0-CONTROL-CENTER.md).
+
+The interface does not provide a host shell, arbitrary Android filesystem access, Wi-Fi controls, physical hardware control, service-daemon management, in-browser Git operations, or a local automation scheduler. Features that are not implemented are labeled as planned or unavailable. CPU, memory, processes, and virtual storage remain simulator values.

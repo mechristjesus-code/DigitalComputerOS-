@@ -1,5 +1,18 @@
 # TODO
 
+## v1.0 Master Control Center preview in this branch
+
+- [x] Add a separate phone-responsive Master Control Center page while preserving the existing desktop.
+- [x] Add navigation for overview, computer, processes/apps, files, safe terminal, storage/snapshots, network, services, AI, architecture, security, automation, updates, and settings.
+- [x] Connect supported controls to existing authenticated APIs without adding server routes or runtime dependencies.
+- [x] Add backup preview before import and digest-bound verified snapshot restore flow.
+- [x] Clearly label simulated hardware, virtual files, read-only service metadata, and integrations that are not yet implemented.
+- [x] Add static UI contract tests and JavaScript syntax validation.
+- [x] Add simulator process restart, virtual file rename, file metadata, and explicit host-diagnostics controls.
+- [ ] Complete GitHub validation for the latest UI controls and verify on the Termux phone.
+- [ ] Run the complete Node.js 22/24/26 GitHub Actions matrix and review the live checks.
+- [ ] Verify the page on the user's Termux Android device with a non-sensitive test workspace.
+
 ## v0.9 delivered in this branch
 
 - [x] Local point-in-time snapshots stored separately from existing backup files.

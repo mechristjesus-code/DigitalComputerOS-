@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: digital-computer-os
+    runtime: docker
+    plan: starter
+    autoDeploy: false
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: DCOS_DATA_DIR
+        value: /var/data
+      - key: DCOS_ACCESS_TOKEN
+        generateValue: true
+    disk:
+      name: dcos-persistent-data
+      mountPath: /var/data
+      sizeGB: 1
