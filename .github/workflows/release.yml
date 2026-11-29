@@ -12,19 +12,43 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 22
+          node-version: 24
+      - name: Install from lockfile
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Verify tag matches package version
+        env:
+          RELEASE_TAG: \${{ github.ref_name }}
+        run: |
+          node --input-type=module -e '
+            import fs from "node:fs";
+            const expected = "v" + JSON.parse(fs.readFileSync("package.json", "utf8")).version;
+            if (process.env.RELEASE_TAG !== expected) {
+              console.error("Release tag does not match package.json version");
+              process.exit(1);
+            }
+          '
       - run: npm run check
       - run: npm test
       - run: npm run backup:fixture
+      - name: Package tracked source and generate checksum
+        run: |
+          mkdir -p release-dist
+          git archive --format=tar.gz --prefix="DigitalComputerOS-\${GITHUB_REF_NAME}/" "$GITHUB_REF_NAME" > "release-dist/DigitalComputerOS-\${GITHUB_REF_NAME}.tar.gz"
+          cd release-dist
+          sha256sum "DigitalComputerOS-\${GITHUB_REF_NAME}.tar.gz" > SHA256SUMS
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: dcos-release-fixture-${{ github.ref_name }}
-          path: test-artifacts/state-fixture.json
-          retention-days: 14
+          name: dcos-release-package-\${{ github.ref_name }}
+          path: release-dist/*
+          retention-days: 30
 
   publish:
     needs: validate
@@ -33,7 +57,12 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Create GitHub release with generated notes
+      - name: Download validated release package
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v4
+        with:
+          name: dcos-release-package-\${{ github.ref_name }}
+          path: release-dist
+      - name: Create GitHub release with source archive and checksum
         env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --generate-notes --verify-tag
+          GH_TOKEN: \${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" release-dist/* --repo "$GITHUB_REPOSITORY" --generate-notes --verify-tag
