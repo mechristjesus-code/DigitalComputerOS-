@@ -17,7 +17,7 @@ const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(ROOT, 'public');
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '127.0.0.1';
-const DATA_DIR = path.join(ROOT, 'data');
+const DATA_DIR = path.resolve(process.env.DCOS_DATA_DIR || path.join(ROOT, 'data'));
 const TOKEN_FILE = path.join(DATA_DIR, 'access-token');
 let deviceToken = process.env.DCOS_ACCESS_TOKEN || '';
 const loginAttempts = new Map();
@@ -45,7 +45,24 @@ async function boundedResponseText(response, maxBytes) {
   } finally { reader.releaseLock(); }
   return Buffer.concat(chunks).toString('utf8');
 }
-async function ensureToken() { if (deviceToken) return; await mkdir(DATA_DIR, { recursive: true, mode: 0o700 }); try { deviceToken = (await readFile(TOKEN_FILE, 'utf8')).trim(); } catch { deviceToken = randomBytes(32).toString('base64url'); await writeFile(TOKEN_FILE, deviceToken, { mode: 0o600, flag: 'wx' }); } }
+async function ensureToken() {
+  await mkdir(DATA_DIR, { recursive: true, mode: 0o700 });
+  if (!deviceToken) {
+    try {
+      deviceToken = (await readFile(TOKEN_FILE, 'utf8')).trim();
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+      if (process.env.NODE_ENV === 'production') {
+        throw new Error('Production startup requires DCOS_ACCESS_TOKEN or a provisioned data/access-token file.');
+      }
+      deviceToken = randomBytes(32).toString('base64url');
+      await writeFile(TOKEN_FILE, deviceToken, { mode: 0o600, flag: 'wx' });
+    }
+  }
+  if (Buffer.byteLength(deviceToken) < 32) {
+    throw new Error('DCOS_ACCESS_TOKEN must contain at least 32 bytes.');
+  }
+}
 function sessionSigningKey() { return createHmac('sha256', deviceToken).update('digital-computer-os/session/v1').digest(); }
 function validSession(req) { const value = req.headers.authorization || ''; const match = value.match(/^Bearer ([A-Za-z0-9_-]+)\.([0-9]+)$/); if (!match) return false; const expected = createHmac('sha256', sessionSigningKey()).update(match[2]).digest('base64url'); const a = Buffer.from(match[1]); const b = Buffer.from(expected); if (a.length !== b.length || !timingSafeEqual(a, b)) return false; return Number(match[2]) > Date.now(); }
 function checkLoginRate(req) { const now = Date.now(); const key = req.socket.remoteAddress || 'unknown'; const current = loginAttempts.get(key); if (!current || now - current.startedAt > LOGIN_WINDOW_MS) { loginAttempts.set(key, { startedAt: now, count: 1 }); return; } if (current.count >= LOGIN_MAX_ATTEMPTS) throw Object.assign(new Error('Too many unlock attempts. Try again in a few minutes.'), { status: 429, retryAfter: Math.ceil((LOGIN_WINDOW_MS - (now - current.startedAt)) / 1000) }); current.count += 1; }
@@ -148,6 +165,7 @@ try {
 } catch (error) {
   console.warn(`Plugin registry unavailable: ${error.message}`);
 }
+await ensureToken();
 startupDiagnostics({ host: HOST, port: PORT });
 server.listen(PORT, HOST, () => console.log(`Digital Computer OS (${process.env.NODE_ENV || 'local'}) listening at http://${HOST}:${PORT}`));
 const shutdown = (signal) => { console.log(`Received ${signal}; shutting down cleanly.`); server.close(() => process.exit(0)); setTimeout(() => process.exit(1), 5000).unref(); };
