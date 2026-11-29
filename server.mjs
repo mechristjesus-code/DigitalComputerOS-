@@ -3,12 +3,13 @@ import path from 'node:path';
 import { readFile, stat, mkdir, writeFile } from 'node:fs/promises';
 import { randomBytes, timingSafeEqual, createHmac } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { getSnapshot, getCapabilities, controlProcess, runSafeCommand, listFiles, readVirtualFile, writeVirtualFile, renameVirtualFile, deleteVirtualFile, exportBackup, previewBackup, importBackup } from './lib/computer-core.mjs';
+import { getSnapshot, getCapabilities, controlProcess, runSafeCommand, listFiles, readVirtualFile, writeVirtualFile, renameVirtualFile, deleteVirtualFile, exportBackup, previewBackup, importBackup, importBackupWithCheckpoint } from './lib/computer-core.mjs';
 import { getRuntimeDiagnostics, startupDiagnostics } from './lib/runtime-diagnostics.mjs';
 import { getSystemArchitecture } from './lib/system-architecture.mjs';
 import { getServiceSnapshot } from './lib/service-registry.mjs';
 import { getResourceSnapshot } from './lib/resource-model.mjs';
 import { getHostDiagnostics } from './lib/host-diagnostics.mjs';
+import { createSnapshot, listSnapshots, readSnapshot, MAX_SNAPSHOTS } from './lib/snapshot-store.mjs';
 import { loadPluginRegistry, projectPluginRegistry, findPlugin } from './lib/plugin-registry.mjs';
 import { validateConfirmedPluginRequest } from './lib/plugin-intents.mjs';
 
@@ -22,7 +23,7 @@ let deviceToken = process.env.DCOS_ACCESS_TOKEN || '';
 const loginAttempts = new Map();
 const LOGIN_WINDOW_MS = 10 * 60 * 1000;
 const LOGIN_MAX_ATTEMPTS = 8;
-const APP_VERSION = '0.8.0';
+const APP_VERSION = '0.9.0';
 const STARTED_AT = new Date().toISOString();
 let pluginRegistryState = { status: 'unavailable', plugins: [], error: 'Plugin registry is unavailable.' };
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml' };
@@ -57,6 +58,29 @@ const routes = new Map([
  ['GET /api/services', async () => { const snapshot = await getSnapshot(); return getServiceSnapshot(snapshot.system.fileCount); }],
  ['GET /api/resources', async () => getResourceSnapshot(await getSnapshot())],
  ['GET /api/host/diagnostics', async () => getHostDiagnostics()],
+
+ ['GET /api/snapshots', async () => ({ schemaVersion: 1, retentionLimit: MAX_SNAPSHOTS, snapshots: await listSnapshots({ directory: path.join(DATA_DIR, 'snapshots') }) })],
+ ['POST /api/snapshots', async () => createSnapshot(await exportBackup(), { directory: path.join(DATA_DIR, 'snapshots') })],
+ ['POST /api/snapshots/preview', async (req) => {
+   const { id } = await body(req);
+   const snapshot = await readSnapshot(id, { directory: path.join(DATA_DIR, 'snapshots') });
+   const preview = await previewBackup(snapshot.backup);
+   return { id: snapshot.id, createdAt: snapshot.createdAt, sha256: snapshot.sha256, integrityValid: snapshot.integrityValid, preview };
+ }],
+ ['POST /api/snapshots/restore', async (req) => {
+   const { id, confirmRestore, confirmDigest } = await body(req);
+   if (confirmRestore !== true || typeof confirmDigest !== 'string' || !/^[a-f0-9]{64}$/.test(confirmDigest)) {
+     throw Object.assign(new Error('Restore requires confirmRestore=true and the exact SHA-256 digest from preview.'), { status: 400 });
+   }
+   const snapshot = await readSnapshot(id, { directory: path.join(DATA_DIR, 'snapshots') });
+   if (snapshot.sha256 !== confirmDigest) throw Object.assign(new Error('Restore confirmation digest does not match this snapshot.'), { status: 409 });
+   await previewBackup(snapshot.backup);
+   let safetySnapshot;
+   const restored = await importBackupWithCheckpoint(snapshot.backup, async (currentBackup) => {
+     safetySnapshot = await createSnapshot(currentBackup, { directory: path.join(DATA_DIR, 'snapshots') });
+   });
+   return { ...restored, restoredSnapshotId: snapshot.id, safetySnapshotId: safetySnapshot.id, integrityValid: true };
+ }],
 	 ['GET /api/status', async () => ({ service: 'Digital Computer OS', version: APP_VERSION, mode: 'simulated', pid: process.pid, startedAt: STARTED_AT, ...getRuntimeDiagnostics({ host: HOST, port: PORT }) })],
 	 ['GET /api/diagnostics', async () => getRuntimeDiagnostics({ host: HOST, port: PORT })],
 	 ['GET /api/plugins', async () => {

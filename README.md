@@ -2,7 +2,7 @@
 
 A local-first digital-computer simulator and web control desk. The repository is the blueprint; the phone or server that runs Node supplies the actual hardware. The CPU/RAM readings and processes are simulated, and the terminal can run only predefined simulator commands. The virtual file manager edits app-owned text files, not arbitrary Android files.
 
-## Current development target: v0.8.0
+## Current development target: v0.9.0
 
 The v0.5 development branch adds a read-only modular architecture catalog across computer, operating system, virtual machine, server, desktop, storage, and AI layers. It distinguishes implemented simulator features from planned components; it does not claim to provide a physical kernel, real VM, database server, remote access, or autonomous AI agents.
 
@@ -32,6 +32,8 @@ DigitalComputerOS/
 ├── lib/
 │   ├── computer-core.mjs      # mock processes, simulated telemetry, virtual files/backup
 │   ├── resource-model.mjs     # bounded read-only simulated CPU/memory/storage accounting
+│   ├── host-diagnostics.mjs   # opt-in, privacy-bounded real Node host diagnostics
+│   ├── snapshot-store.mjs     # bounded local snapshot history with SHA-256 verification
 │   └── runtime-diagnostics.mjs # safe Node/host/port portability checks
 ├── public/
 │   ├── index.html             # desktop shell and modules
@@ -48,7 +50,8 @@ DigitalComputerOS/
 │   └── workflows/               # CI, security, Copilot, labeling, release
 ├── test/
 │   ├── core.test.mjs           # isolated Node test suite
-│   └── resource-model.test.mjs # simulated resource accounting tests
+│   ├── resource-model.test.mjs # simulated resource accounting tests
+│   └── snapshot-store.test.mjs # snapshot integrity, retention, and validation tests
 ├── plugins/
 │   └── README.md               # safe plugin and AI module interface guide
 └── scripts/
@@ -140,3 +143,8 @@ The authenticated `GET /api/resources` endpoint adds a read-only resource projec
 ## v0.8 opt-in host diagnostics
 
 The authenticated `GET /api/host/diagnostics` endpoint reports a small on-demand snapshot of the machine running Node.js: platform identifier, CPU architecture, Node.js version/support, logical core count, total/free/used memory, and uptime. This is real host/runtime information and is separate from the simulated `GET /api/resources` model. It is evaluated only when requested; there is no background polling. The response excludes hostname, username, paths, environment variables, network addresses, device identifiers, process listings, and file contents. On Android, Node may identify the platform as `linux`; this endpoint does not claim Android-specific hardware discovery. See [v0.8 host diagnostics notes](docs/V0.8-HOST-DIAGNOSTICS.md).
+
+
+## v0.9 verified virtual snapshots
+
+The authenticated snapshot API adds local point-in-time history without changing existing backup schema 1 or 2. Create a snapshot with `POST /api/snapshots`, list history with `GET /api/snapshots`, and inspect a non-mutating restore preview with `POST /api/snapshots/preview` and a snapshot ID. A restore requires `confirmRestore: true` plus the exact SHA-256 digest returned by preview. The core serializes the pre-restore safety snapshot and restore as one operation, preventing intervening workspace writes from being lost. The local `data/snapshots/` store retains the newest 10 snapshots, each up to 5 MiB, and reports corrupted entries as invalid while blocking their restore. SHA-256 detects payload changes but is not a digital signature against an attacker who can rewrite both data and digest. No snapshot is uploaded or synced. See [v0.9 verified snapshot notes](docs/V0.9-VERIFIED-SNAPSHOTS.md).

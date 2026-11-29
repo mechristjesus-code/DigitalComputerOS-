@@ -86,7 +86,7 @@ test('health and authenticated capabilities expose the same safe manifest', asyn
   const health = await request('/api/health', { authenticated: false });
   const capabilities = await request('/api/capabilities');
   assert.equal(health.status, 200);
-  assert.equal(health.body.version, '0.8.0');
+  assert.equal(health.body.version, '0.9.0');
   assert.equal(capabilities.status, 200);
   assert.deepEqual(health.body.capabilities, capabilities.body.capabilities);
   assert.equal(capabilities.body.mode, 'simulated');
@@ -96,7 +96,7 @@ test('architecture API is authenticated and returns the bounded seven-layer cata
   assert.equal(denied.status, 401);
   const response = await request('/api/architecture');
   assert.equal(response.status, 200);
-  assert.equal(response.body.release, '0.8.0');
+  assert.equal(response.body.release, '0.9.0');
   assert.equal(response.body.mode, 'simulated');
   assert.deepEqual(response.body.layers.map((layer) => layer.id), ['computer', 'operating-system', 'virtual-machine', 'server', 'desktop', 'storage', 'ai']);
   assert.equal(response.body.summary.layerCount, 7);
@@ -121,6 +121,56 @@ test('host diagnostics API is authenticated and returns a privacy-bounded host s
   }
   assert.equal(JSON.stringify(response.body).includes(token), false);
 });
+test('snapshot API requires authentication, verifies previews, and creates a safety point before confirmed restore', async () => {
+  const denied = await request('/api/snapshots', { authenticated: false });
+  assert.equal(denied.status, 401);
+
+  const initial = await request('/api/snapshots');
+  assert.equal(initial.status, 200);
+  assert.deepEqual(initial.body.snapshots, []);
+
+  await request('/api/files', { method: 'PUT', data: { path: '/projects/snapshot-test.txt', content: 'before snapshot' } });
+  const created = await request('/api/snapshots', { method: 'POST', data: {} });
+  assert.equal(created.status, 200);
+  assert.equal(created.body.integrityValid, true);
+  assert.equal(typeof created.body.sha256, 'string');
+  const listed = await request('/api/snapshots');
+  assert.equal(listed.body.snapshots.length, 1);
+  assert.equal(listed.body.snapshots[0].id, created.body.id);
+  assert.equal(listed.body.snapshots[0].integrityValid, true);
+
+  const preview = await request('/api/snapshots/preview', { method: 'POST', data: { id: created.body.id } });
+  assert.equal(preview.status, 200);
+  assert.equal(preview.body.integrityValid, true);
+  assert.equal(preview.body.preview.valid, true);
+  assert.ok(preview.body.preview.fileCount >= 3);
+
+  await request('/api/files', { method: 'PUT', data: { path: '/projects/snapshot-test.txt', content: 'after snapshot' } });
+  const refused = await request('/api/snapshots/restore', {
+    method: 'POST',
+    data: { id: created.body.id, confirmRestore: true, confirmDigest: '0'.repeat(64) },
+  });
+  assert.equal(refused.status, 409);
+  assert.equal((await request('/api/files/read', { method: 'POST', data: { path: '/projects/snapshot-test.txt' } })).body.content, 'after snapshot');
+
+  const unconfirmed = await request('/api/snapshots/restore', {
+    method: 'POST',
+    data: { id: created.body.id, confirmDigest: created.body.sha256 },
+  });
+  assert.equal(unconfirmed.status, 400);
+
+  const restored = await request('/api/snapshots/restore', {
+    method: 'POST',
+    data: { id: created.body.id, confirmRestore: true, confirmDigest: created.body.sha256 },
+  });
+  assert.equal(restored.status, 200);
+  assert.equal(restored.body.restored, true);
+  assert.equal(restored.body.restoredSnapshotId, created.body.id);
+  assert.equal(typeof restored.body.safetySnapshotId, 'string');
+  assert.equal((await request('/api/files/read', { method: 'POST', data: { path: '/projects/snapshot-test.txt' } })).body.content, 'before snapshot');
+  assert.equal((await request('/api/snapshots')).body.snapshots.length, 2);
+});
+
 test('resource API is authenticated and returns bounded simulated resource accounting', async () => {
   const denied = await request('/api/resources', { authenticated: false });
   assert.equal(denied.status, 401);

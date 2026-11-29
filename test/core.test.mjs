@@ -37,7 +37,7 @@ test('capability manifest is explicit, bounded, and shared with the snapshot', a
   const snapshot = await core.getSnapshot();
   const manifest = await core.getCapabilities();
   assert.deepEqual(manifest, { mode: 'simulated', capabilities: snapshot.capabilities });
-  assert.deepEqual(manifest.capabilities, ['virtual-files', 'safe-terminal', 'process-simulator', 'backup-export', 'read-only-assistant', 'backup-restore-preview', 'runtime-diagnostics', 'data-only-plugin-registry', 'modular-system-architecture', 'service-registry']);
+  assert.deepEqual(manifest.capabilities, ['virtual-files', 'safe-terminal', 'process-simulator', 'backup-export', 'read-only-assistant', 'backup-restore-preview', 'runtime-diagnostics', 'data-only-plugin-registry', 'modular-system-architecture', 'service-registry', 'verified-snapshots']);
 });
 test('runtime diagnostics distinguish safe loopback and unsafe public bindings', () => {
   const safe = getRuntimeDiagnostics({ host: '127.0.0.1', port: 3000, nodeVersion: '22.1.0', platform: 'linux' });
@@ -78,6 +78,21 @@ test('process catalog and backup import/export', async () => {
   assert.ok(!(await core.listFiles()).some((f) => f.path === '/projects/change.txt'));
   await assert.rejects(core.importBackup({ product: 'other' }), /not recognized/);
 });
+test('checkpointed restore captures the prior workspace and aborts when checkpoint creation fails', async () => {
+  await core.writeVirtualFile('/before-restore.txt', 'keep before restore');
+  const target = backupWithFiles({ '/restored.txt': 'restored content' });
+  let checkpoint;
+  const restored = await core.importBackupWithCheckpoint(target, async (backup) => { checkpoint = backup; });
+  assert.equal(restored.restored, true);
+  assert.equal(checkpoint.product, 'Digital Computer OS');
+  assert.equal(checkpoint.state.files['/before-restore.txt'], 'keep before restore');
+  assert.equal((await core.readVirtualFile('/restored.txt')).content, 'restored content');
+  await core.writeVirtualFile('/must-survive-failure.txt', 'still here');
+  const before = await diskState();
+  await assert.rejects(core.importBackupWithCheckpoint(target, async () => { throw new Error('checkpoint failed'); }), /checkpoint failed/);
+  assert.equal(await diskState(), before);
+});
+
 test('backup preview validates and reports legacy migration without changing state', async () => {
   const before = await diskState();
   const legacy = clone(baseline);
