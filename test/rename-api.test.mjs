@@ -90,6 +90,19 @@ test('health and authenticated capabilities expose the same safe manifest', asyn
   assert.deepEqual(health.body.capabilities, capabilities.body.capabilities);
   assert.equal(capabilities.body.mode, 'simulated');
 });
+test('architecture API is authenticated and returns the bounded seven-layer catalog', async () => {
+  const denied = await request('/api/architecture', { authenticated: false });
+  assert.equal(denied.status, 401);
+  const response = await request('/api/architecture');
+  assert.equal(response.status, 200);
+  assert.equal(response.body.release, '0.5.0');
+  assert.equal(response.body.mode, 'simulated');
+  assert.deepEqual(response.body.layers.map((layer) => layer.id), ['computer', 'operating-system', 'virtual-machine', 'server', 'desktop', 'storage', 'ai']);
+  assert.equal(response.body.summary.layerCount, 7);
+  assert.ok(response.body.summary.availableCount > 0);
+  assert.ok(response.body.summary.plannedCount > 0);
+  assert.equal(JSON.stringify(response.body).includes(token), false);
+});
 test('plugin registry is authenticated, data-only, projected safely, and requires confirmed kernel intents', async () => {
   const denied = await request('/api/plugins', { authenticated: false });
   assert.equal(denied.status, 401);

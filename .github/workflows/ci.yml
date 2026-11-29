@@ -25,6 +25,7 @@ jobs:
           node --check lib/plugin-intents.mjs
           node --check lib/runtime-diagnostics.mjs
           node --check lib/system-architecture.mjs
+          bash -n scripts/upgrade-termux.sh
           node --check scripts/diagnose.mjs
           node --check public/app.js
           node --check public/workspace-editor.js
