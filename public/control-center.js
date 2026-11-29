@@ -88,7 +88,7 @@ function renderWindowManager(){
  const visible=state.windows.filter(win=>!win.minimized);
  const windows=visible.map((win,index)=>appWindow(win).replace('style="z-index:'+win.z+'"','style="z-index:'+win.z+';--window-offset:'+Math.min(index,4)+'"')).join('');
  const taskbar=state.windows.map(win=>{const app=APP_CATALOG.find(item=>item.id===win.id);return app?'<button class="taskbar-item '+(state.activeWindowId===win.id&&!win.minimized?'active':'')+'" data-window-action="restore" data-window-id="'+win.id+'">'+app.icon+' '+esc(app.name)+(win.minimized?' · minimized':'')+'</button>':'';}).join('');
- return '<section class="window-manager" aria-label="Simulator desktop window manager"><div class="window-stage">'+(windows||'<div class="window-stage-empty">No open windows. Launch an app from Processes & apps or a desktop shortcut.</div>')+'</div><div class="window-taskbar"><span class="taskbar-label">OPEN WINDOWS</span><div class="taskbar-items">'+(taskbar||'<span class="muted">No active apps</span>')+'</div></div></section>';
+ return '<section class="window-manager" aria-label="Simulator desktop window manager"><div class="window-stage">'+(windows||(state.windows.length?'<div class="window-stage-empty">All app windows are minimized. Restore one from the taskbar.</div>':'<div class="window-stage-empty">No open windows. Launch an app from Processes & apps or a desktop shortcut.</div>'))+'</div><div class="window-taskbar"><span class="taskbar-label">OPEN WINDOWS</span><div class="taskbar-items">'+(taskbar||'<span class="muted">No active apps</span>')+'</div></div></section>';
 }
 function renderProcesses(){
  const pinned=APP_CATALOG.filter(app=>appIsFavorite(app.id));
