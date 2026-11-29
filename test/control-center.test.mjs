@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const [html, css, js] = await Promise.all([
+  readFile(new URL('../public/control-center.html', import.meta.url), 'utf8'),
+  readFile(new URL('../public/control-center.css', import.meta.url), 'utf8'),
+  readFile(new URL('../public/control-center.js', import.meta.url), 'utf8'),
+]);
+
+test('master control center is a separate responsive page with external same-origin assets', () => {
+  assert.match(html, /href="\/control-center\.css"/);
+  assert.match(html, /src="\/control-center\.js"/);
+  assert.match(html, /<meta name="viewport"/);
+  assert.doesNotMatch(html, /<script(?![^>]*type="module")/i);
+  assert.match(css, /@media\(max-width:700px\)/);
+  assert.match(css, /prefers-reduced-motion/);
+});
+
+test('control center exposes the planned navigation groups', () => {
+  for (const page of ['overview','computer','processes','files','terminal','storage','network','services','ai','architecture','security','automation','updates','settings']) {
+    assert.match(html, new RegExp('data-page="' + page + '"'));
+  }
+});
+
+test('control center uses existing authenticated APIs and no arbitrary execution primitives', () => {
+  for (const endpoint of ['/api/auth/login','/api/state','/api/resources','/api/host/diagnostics','/api/services','/api/architecture','/api/files','/api/terminal','/api/backup','/api/snapshots','/api/assistant','/api/process']) {
+    assert.ok(js.includes(endpoint), 'missing endpoint ' + endpoint);
+  }
+  assert.doesNotMatch(js, /\beval\s*\(|new\s+Function\s*\(|child_process|execSync|spawnSync/);
+  assert.match(js, /sessionStorage/);
+  assert.match(js, /confirmDigest/);
+});
+
+test('planned-only integrations are disclosed instead of presented as working controls', () => {
+  assert.match(js, /No local automation scheduler API is exposed/);
+  assert.match(js, /cannot fetch, install, commit, push, or change GitHub branches/);
+  assert.match(js, /not physical Android hardware controls/);
+});
