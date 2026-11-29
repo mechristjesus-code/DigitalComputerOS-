@@ -67,40 +67,20 @@ DigitalComputerOS/
 
 ## Clone and run on Android with Termux
 
-For a downloadable source bundle that can be extracted without cloning the GitHub repository, use the [offline Termux quick start](docs/TERMUX-OFFLINE-QUICKSTART.md). The bundle is a local Node.js app, not an APK; the local dashboard runs without Internet once Termux has Node.js installed.
-
-Install Termux from its official distribution. Open Termux and run these commands, replacing the example GitHub URL with your repository's HTTPS clone URL:
+For the current phone workflow, use the [offline Termux quick start](docs/TERMUX-OFFLINE-QUICKSTART.md). It clones the public `feat/ai-context-gateway` branch from this repository, prepares a private local token, and runs the simulator on loopback. The app is source code for Termux, not an APK or an always-on service.
 
 ```sh
 pkg update -y
 pkg install -y git
-bash -c "$(curl -fsSL https://raw.githubusercontent.com/YOUR_GITHUB_USERNAME/YOUR_REPOSITORY/main/scripts/install-termux.sh)" -- https://github.com/YOUR_GITHUB_USERNAME/YOUR_REPOSITORY.git
-```
-
-Or clone first and run the local installer (recommended; it lets you review the script):
-
-```sh
-pkg update -y
-pkg install -y git
- git clone https://github.com/YOUR_GITHUB_USERNAME/YOUR_REPOSITORY.git ~/DigitalComputerOS
+git clone --branch feat/ai-context-gateway --single-branch \
+  https://github.com/mechristjesus-code/DigitalComputerOS-.git \
+  ~/DigitalComputerOS
 cd ~/DigitalComputerOS
-bash scripts/install-termux.sh https://github.com/YOUR_GITHUB_USERNAME/YOUR_REPOSITORY.git
+bash scripts/install-termux.sh
 bash scripts/start-termux.sh
 ```
 
-`install-termux.sh` installs `nodejs-lts` and Git in Termux, clones a new checkout or fast-forward-updates an existing checkout, creates a private `data/access-token`, and prints the token once for first unlock. Keep it private; it grants access to your virtual workspace and simulator APIs. Then open `http://127.0.0.1:3000` in the Android browser and paste that token into the unlock gate. Stop with:
-
-```sh
-bash ~/DigitalComputerOS/scripts/stop-termux.sh
-```
-
-The default listener is loopback-only and cannot be reached by other devices. Android may suspend background services; Termux is not an always-on host. Do not configure public port-forwarding. For updates, run `git pull --ff-only` in the clone, then start again. The runtime token and workspace JSON stay out of Git.
-
-### Installer behavior and configuration
-
-Script form: `bash scripts/install-termux.sh <github-clone-url> [destination]`. You may set `DCOS_REPO_URL` and `DCOS_HOME` instead of passing those arguments. A default placeholder URL is deliberately rejected, so replace `YOUR_GITHUB_USERNAME`/`YOUR_REPOSITORY`. The first run creates the checkout; repeat runs update it with a fast-forward-only pull. It refuses to overwrite an unrelated existing directory.
-
-`PORT=3000` is the default. Change it for a one-session run with `PORT=3100 bash scripts/start-termux.sh`; bind stays `127.0.0.1`. Avoid setting `HOST=0.0.0.0` without adding HTTPS, authentication controls and a reviewed firewall. API routes require the per-install access token; login exchanges it for a 12-hour browser-session token held in session storage. A session remains valid through server restarts as long as its device token remains unchanged and the session has not expired. Reset a lost token by stopping the app and replacing `data/access-token` with a new random token, then restart and unlock again. Back up workspace data using the dashboard export; an OS backup is not committed into Git. New exports use backup schema 2; imports still accept schema 1 through the named `schema-1-to-schema-2` migration and show a bounded restore preview before confirmation. Run `npm run diagnose` before starting to check Node.js, port, and binding safety without printing secrets.
+Open `http://127.0.0.1:3000` in the phone browser. The launcher runs in the background; stop it with `bash scripts/stop-termux.sh`. To update, stop it, check `git status --short --branch`, and run `git pull --ff-only origin feat/ai-context-gateway` only when the checkout is clean. The installer also protects dirty checkouts and mismatched branches/origins. Keep the ignored `data/` directory and device token private. See the [project status and proposed next steps](docs/PROJECT-STATUS-AND-NEXT-STEPS.md) for what is complete and what remains unstarted.
 
 ## GitHub Actions: tests and backups
 

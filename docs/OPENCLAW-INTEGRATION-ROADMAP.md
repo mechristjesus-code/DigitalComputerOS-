@@ -62,9 +62,11 @@ Stage 0 is a read-only device/environment audit. After it, this proposal uses on
 
 For a consequential operation, the agent may produce a typed proposal. DCOS must normalize and validate it, then present the owner the exact operation, target/resource, expected impact, data exposed, recovery/rollback plan, and expiry. An owner approval should be a server-issued, single-use record bound to that exact normalized payload and session. The executor must re-check permissions and expiry, reject replay or payload changes, enforce resource bounds, and write a privacy-bounded audit outcome. Denials and cancellation must be honored; approval of one action does not approve a later action. UI-only confirmation is insufficient.
 
-## Current safe next steps
+## Current status and safe next steps
 
-1. Run the read-only Stage 0 inventory on the actual phone and redact private paths/tokens before sharing results.
-2. Confirm the selected Gateway host and OpenClaw version against official platform and runtime requirements.
-3. Review the current DCOS Context Gateway, Companion, and Termux packaging separately from the OpenClaw adapter design.
-4. Approve one bounded Stage 1 deliverable before creating integration configuration or installing software.
+The DCOS Context Gateway, Companion dashboard, and GitHub-to-Termux handoff are implemented on the `feat/ai-context-gateway` branch. This completes baseline project work, not an OpenClaw stage. No Gateway, provider, device pairing, or agent executor is installed or connected. See the [project status and proposed next steps](PROJECT-STATUS-AND-NEXT-STEPS.md).
+
+1. Stage 0 remains unstarted: perform a read-only inventory on the actual phone and redact private paths/tokens before sharing any results.
+2. Choose a supported Gateway host and verify its operating system, OpenClaw version, and Node.js/runtime requirements.
+3. Agree on one bounded Stage 1 deliverable, such as a read-only adapter contract and threat model. Do not install software or configure credentials as part of that design step.
+4. Keep consequential agent tools disabled until a server-enforced owner permission and action-bound approval layer is implemented and validated.

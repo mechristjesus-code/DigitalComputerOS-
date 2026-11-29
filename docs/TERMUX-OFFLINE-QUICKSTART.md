@@ -40,7 +40,7 @@ The launcher keeps the server running in the background. Stop it with `bash scri
 
 ## Updating from GitHub
 
-Stop the server with Ctrl+C, then update the clean checkout:
+Stop the background server with `bash scripts/stop-termux.sh`, then update the clean checkout:
 
 ```sh
 cd ~/DigitalComputerOS
