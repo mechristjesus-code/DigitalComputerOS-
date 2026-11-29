@@ -48,3 +48,21 @@ test('control center exposes additional simulator controls without expanding hos
   const loadCore = js.slice(js.indexOf('async function loadCore'), js.indexOf('async function refreshPage'));
   assert.doesNotMatch(loadCore, /\/api\/host\/diagnostics/);
 });
+
+test('file explorer provides safe client-side search and sorting within virtual file metadata', () => {
+  assert.match(js, /id="file-search"/);
+  assert.match(js, /id="file-sort"/);
+  assert.match(js, /function fileRows\(\)/);
+  assert.match(js, /state\.fileQuery/);
+  assert.match(js, /state\.fileSort==='size'/);
+  assert.match(js, /state\.fileSort==='modified'/);
+  assert.match(js, /data-file=/);
+});
+test('process manager provides client-side search and status filters without expanding process permissions', () => {
+  assert.match(js, /id="process-search"/);
+  assert.match(js, /id="process-status"/);
+  assert.match(js, /function processRows\(\)/);
+  assert.match(js, /state\.processStatus/);
+  assert.match(js, /data-action="restart"/);
+  assert.match(js, /Core system processes remain protected/);
+});
