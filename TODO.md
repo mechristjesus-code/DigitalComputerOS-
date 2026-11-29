@@ -1,5 +1,13 @@
 # TODO
 
+## v0.8 delivered in this branch
+
+- [x] Authenticated, on-demand host diagnostics endpoint separate from simulated resource metrics.
+- [x] Report Node platform/architecture/version, logical core count, memory totals, and host uptime.
+- [x] Exclude host identifiers, paths, environment variables, network addresses, process listings, and file contents.
+- [x] Add input-boundary, privacy, API-authentication, and architecture regression tests.
+- [x] No new dependencies, Android permissions, background polling, or telemetry transmission.
+
 ## v0.7 delivered in this branch
 
 - [x] Read-only resource model for simulated CPU, memory, virtual storage, and process allocation.
@@ -45,4 +53,4 @@
 - [ ] Design an isolated VM profile and disk/network adapter interface before implementing any hypervisor.
 - [ ] Add a storage adapter and verified snapshot/restore tests without changing existing backup schemas.
 - [ ] Add local AI provider interface with no shell tools, explicit user confirmation, and secret isolation.
-- [ ] Add opt-in hardware diagnostics that distinguish Android/Termux host metrics from simulated machine metrics.
+- [x] Add opt-in host/runtime diagnostics that distinguish host metrics from simulated machine metrics. Android-specific sensor and hardware discovery remains future work.
