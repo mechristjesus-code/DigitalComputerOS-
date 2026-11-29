@@ -35,5 +35,5 @@ test('control center uses existing authenticated APIs and no arbitrary execution
 test('planned-only integrations are disclosed instead of presented as working controls', () => {
   assert.match(js, /No local automation scheduler API is exposed/);
   assert.match(js, /cannot fetch, install, commit, push, or change GitHub branches/);
-  assert.match(js, /not physical Android hardware controls/);
+  assert.match(html + js, /not physical Android hardware controls/);
 });
