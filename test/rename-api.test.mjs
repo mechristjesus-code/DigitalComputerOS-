@@ -96,7 +96,7 @@ test('architecture API is authenticated and returns the bounded seven-layer cata
   assert.equal(denied.status, 401);
   const response = await request('/api/architecture');
   assert.equal(response.status, 200);
-  assert.equal(response.body.release, '0.6.0');
+  assert.equal(response.body.release, '0.7.0');
   assert.equal(response.body.mode, 'simulated');
   assert.deepEqual(response.body.layers.map((layer) => layer.id), ['computer', 'operating-system', 'virtual-machine', 'server', 'desktop', 'storage', 'ai']);
   assert.equal(response.body.summary.layerCount, 7);
