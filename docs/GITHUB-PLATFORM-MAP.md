@@ -32,7 +32,7 @@ Checked against repository metadata and the file tree on 2026-11-29.
 - A supply-chain job runs npm audit and uploads an SPDX SBOM artifact.
 - Release tags must match package.json exactly (for example, package version 0.6.0 requires tag v0.6.0).
 - A validated release includes a Git archive of tracked source and a SHA-256 checksum file. Git archive does not include ignored phone data, access tokens, or local backups.
-- Issue contact links route security reports to GitHub's private advisory flow and point maintainers to the documentation.
+- Issue contact links point reporters to the repository security policy and project documentation; private vulnerability reporting availability is controlled separately in repository settings.
 
 All third-party Actions remain pinned to full commit SHAs. Workflow permissions are read-only by default; only the release publishing job receives contents: write. No workflow reads data/, prints credentials, uploads live device state, or automatically merges Dependabot/Copilot pull requests.
 
