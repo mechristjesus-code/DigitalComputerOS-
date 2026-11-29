@@ -9,7 +9,7 @@ import { getSystemArchitecture } from './lib/system-architecture.mjs';
 import { getServiceSnapshot } from './lib/service-registry.mjs';
 import { getResourceSnapshot } from './lib/resource-model.mjs';
 import { getHostDiagnostics } from './lib/host-diagnostics.mjs';
-import { createSnapshot, listSnapshots, readSnapshot } from './lib/snapshot-store.mjs';
+import { createSnapshot, listSnapshots, readSnapshot, MAX_SNAPSHOTS } from './lib/snapshot-store.mjs';
 import { loadPluginRegistry, projectPluginRegistry, findPlugin } from './lib/plugin-registry.mjs';
 import { validateConfirmedPluginRequest } from './lib/plugin-intents.mjs';
 
@@ -59,7 +59,7 @@ const routes = new Map([
  ['GET /api/resources', async () => getResourceSnapshot(await getSnapshot())],
  ['GET /api/host/diagnostics', async () => getHostDiagnostics()],
 
- ['GET /api/snapshots', async () => ({ schemaVersion: 1, retentionLimit: 10, snapshots: await listSnapshots({ directory: path.join(DATA_DIR, 'snapshots') }) })],
+ ['GET /api/snapshots', async () => ({ schemaVersion: 1, retentionLimit: MAX_SNAPSHOTS, snapshots: await listSnapshots({ directory: path.join(DATA_DIR, 'snapshots') }) })],
  ['POST /api/snapshots', async () => createSnapshot(await exportBackup(), { directory: path.join(DATA_DIR, 'snapshots') })],
  ['POST /api/snapshots/preview', async (req) => {
    const { id } = await body(req);
