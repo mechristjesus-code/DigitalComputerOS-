@@ -148,3 +148,10 @@ The authenticated `GET /api/host/diagnostics` endpoint reports a small on-demand
 ## v0.9 verified virtual snapshots
 
 The authenticated snapshot API adds local point-in-time history without changing existing backup schema 1 or 2. Create a snapshot with `POST /api/snapshots`, list history with `GET /api/snapshots`, and inspect a non-mutating restore preview with `POST /api/snapshots/preview` and a snapshot ID. A restore requires `confirmRestore: true` plus the exact SHA-256 digest returned by preview. The core serializes the pre-restore safety snapshot and restore as one operation, preventing intervening workspace writes from being lost. The local `data/snapshots/` store retains the newest 10 snapshots, each up to 5 MiB, and reports corrupted entries as invalid while blocking their restore. SHA-256 detects payload changes but is not a digital signature against an attacker who can rewrite both data and digest. No snapshot is uploaded or synced. See [v0.9 verified snapshot notes](docs/V0.9-VERIFIED-SNAPSHOTS.md).
+
+
+## v1.0 Master Control Center preview
+
+A separate phone-responsive control surface is available at `/control-center.html`. It adds pages for overview, simulated computer resources, process/app controls, the virtual file manager, safe terminal, backup and verified snapshots, runtime/network diagnostics, service catalog, read-only AI assistant, architecture, security boundaries, automation status, updates, and browser settings. The existing desktop remains available at `/` and now links to the new page. The control center reuses existing authenticated APIs and adds no server routes or npm runtime dependencies. See [v1.0 Master Control Center documentation](docs/V1.0-CONTROL-CENTER.md).
+
+The interface does not provide a host shell, arbitrary Android filesystem access, Wi-Fi controls, physical hardware control, service-daemon management, in-browser Git operations, or a local automation scheduler. Features that are not implemented are labeled as planned or unavailable. CPU, memory, processes, and virtual storage remain simulator values.
