@@ -67,6 +67,8 @@ DigitalComputerOS/
 
 ## Clone and run on Android with Termux
 
+For a downloadable source bundle that can be extracted without cloning the GitHub repository, use the [offline Termux quick start](docs/TERMUX-OFFLINE-QUICKSTART.md). The bundle is a local Node.js app, not an APK; the local dashboard runs without Internet once Termux has Node.js installed.
+
 Install Termux from its official distribution. Open Termux and run these commands, replacing the example GitHub URL with your repository's HTTPS clone URL:
 
 ```sh
@@ -113,6 +115,8 @@ To inspect the workflow in GitHub, open **Actions → Simulator CI and fixture b
 The present kernel is a simulation. v0.4 now loads one reviewed JSON data-only registry from [`plugins/registry.json`](plugins/registry.json) and exposes it through an authenticated endpoint and dashboard panel. See [`plugins/README.md`](plugins/README.md) and the [plugin manifest specification](docs/PLUGIN-MANIFEST-SPEC.md). The registry provides bounded cards and typed suggestions; the kernel validates every intent and the UI requires confirmation. There is still no JavaScript plugin loader. Never `eval` plugin code, scan/import arbitrary files, run shell commands, accept unrestricted paths, or expose environment secrets. Node modules are not sandboxed merely because they are called plugins.
 
 AI modules should be status explainers or constrained planners. Give them only minimized simulator metrics, no tools for shell/filesystem/network/process actions, and no token or file content. Validate structured output against an allowlist, show any action proposal to the user, and require confirmation before the core applies it. The current optional assistant only explains status; it has no tool loop or mutation capability. The v0.4 plugin registry design remains data-only and is not a runtime JavaScript loader.
+
+The [OpenClaw integration roadmap](docs/OPENCLAW-INTEGRATION-ROADMAP.md) describes a proposed supported-host adapter, owner-controlled permissions, and staged configuration areas. It is a plan, not an installed or active OpenClaw Gateway.
 
 ## Simulator boundary and safety
 

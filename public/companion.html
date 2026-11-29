@@ -1,16 +1,112 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#171525"><title>DCOS · AI Companion</title>
-<link rel="stylesheet" href="/companion.css"><script type="module" src="/companion.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11111d">
+  <meta name="description" content="A local-first AI companion and simulated system dashboard for Digital Computer OS.">
+  <title>DCOS · Companion Dashboard</title>
+  <link rel="stylesheet" href="/companion.css">
+  <script type="module" src="/companion.js"></script>
 </head>
 <body>
-<main class="layout">
-<header class="top"><a href="/">← Digital Computer OS</a><span class="status"><i></i> COMPANION WORKSPACE</span></header>
-<section class="hero"><div><p class="eyebrow">SIDE-BY-SIDE INTELLIGENCE</p><h1>Your AI companion.</h1><p class="sub">A conversational avatar beside your virtual computer. Ask, plan, learn, and review.</p></div><div class="presence" aria-label="Animated digital companion avatar"><div class="halo"></div><svg viewBox="0 0 180 210" role="img" aria-label="Abstract friendly AI avatar"><defs><linearGradient id="face" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#9ce9dc"/><stop offset="1" stop-color="#9b8cf5"/></linearGradient></defs><path d="M90 8C48 8 28 40 28 91v38c0 40 27 68 62 68s62-28 62-68V91C152 40 132 8 90 8Z" fill="#29263f" stroke="#8f83d9" stroke-width="3"/><path d="M43 91c0-39 18-65 47-65s47 26 47 65v36c0 31-20 52-47 52s-47-21-47-52Z" fill="url(#face)" opacity=".22"/><path d="M53 99q12-14 25 0M102 99q12-14 25 0" fill="none" stroke="#d8fff7" stroke-width="7" stroke-linecap="round"/><path d="M72 133q18 17 36 0" fill="none" stroke="#d8fff7" stroke-width="5" stroke-linecap="round"/><path d="M90 8V0M22 76H8M172 76h-14" stroke="#9ce9dc" stroke-width="4" stroke-linecap="round"/></svg><span>ONLINE · READY</span></div></section>
-<section class="grid"><article class="panel chat"><div class="panel-head"><div><b>Conversation</b><small>AI guidance · no autonomous actions</small></div><button id="clear" class="quiet">Clear</button></div><div id="messages" class="messages" aria-live="polite"><div class="bubble assistant">Hello. I can help explain your Digital Computer OS, plan upgrades, and reason through your ideas. I cannot execute computer actions from this companion.</div></div><form id="chat-form"><textarea id="question" maxlength="500" rows="2" placeholder="Ask your companion…" required></textarea><div class="controls"><button type="button" id="mic" class="secondary">🎙 Voice input</button><span id="voice-status" class="hint">Voice support depends on your browser.</span><button class="send" type="submit">Send ↗</button></div></form></article>
-<aside class="panel tools"><h2>Companion tools</h2><div class="tool"><b>Talk naturally</b><p>Use text or supported speech recognition and spoken replies.</p></div><div class="tool"><b>Understand your system</b><p>Ask about virtual files, architecture, upgrades, and safe workflows.</p></div><div class="tool"><b>Owner remains in control</b><p>This interface has no terminal, file-write, publishing, or deployment tool access.</p></div><label class="toggle"><input id="speak" type="checkbox" checked> Speak assistant replies</label><a class="link" href="/control-center.html">Open Master Control Center →</a></aside></section>
-<footer>Digital Computer OS · Companion UI preview · Provider must be configured on the server.</footer>
-</main>
-</body></html>
+  <main class="layout">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="Digital Computer OS home">
+        <span class="brand-mark" aria-hidden="true">DC</span>
+        <span class="brand-copy"><b>Digital Computer OS</b><small>LOCAL SIMULATION</small></span>
+      </a>
+      <div class="top-meta"><span class="top-indicator"></span><span>COMPANION WORKSPACE</span><a href="/control-center.html">Control center <span aria-hidden="true">↗</span></a></div>
+    </header>
+
+    <section class="hero" aria-labelledby="page-title">
+      <div class="hero-copy">
+        <p class="eyebrow">SYSTEMS, MADE UNDERSTANDABLE</p>
+        <h1 id="page-title">Your computer.<br><span>In context.</span></h1>
+        <p class="hero-description">A calm, conversational layer over your virtual computer. See what is running, understand how it fits together, and ask questions in plain language.</p>
+        <div class="hero-badges"><span>READ-ONLY CONTEXT</span><span>SIMULATED VALUES</span><span>OWNER IN CONTROL</span></div>
+      </div>
+      <div class="presence" aria-label="Friendly digital companion avatar">
+        <div class="presence-orbit orbit-one"></div><div class="presence-orbit orbit-two"></div>
+        <div class="presence-glow"></div>
+        <svg viewBox="0 0 180 210" role="img" aria-label="Abstract friendly AI avatar">
+          <defs><linearGradient id="face" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#9ce9dc"/><stop offset="1" stop-color="#9b8cf5"/></linearGradient></defs>
+          <path d="M90 8C48 8 28 40 28 91v38c0 40 27 68 62 68s62-28 62-68V91C152 40 132 8 90 8Z" fill="#29263f" stroke="#8f83d9" stroke-width="3"/>
+          <path d="M43 91c0-39 18-65 47-65s47 26 47 65v36c0 31-20 52-47 52s-47-21-47-52Z" fill="url(#face)" opacity=".22"/>
+          <path d="M53 99q12-14 25 0M102 99q12-14 25 0" fill="none" stroke="#d8fff7" stroke-width="7" stroke-linecap="round"/>
+          <path d="M72 133q18 17 36 0" fill="none" stroke="#d8fff7" stroke-width="5" stroke-linecap="round"/>
+          <path d="M90 8V0M22 76H8M172 76h-14" stroke="#9ce9dc" stroke-width="4" stroke-linecap="round"/>
+        </svg>
+        <span class="presence-caption"><i></i> READY WHEN YOU ARE</span>
+      </div>
+    </section>
+
+    <section class="dashboard panel" aria-labelledby="dashboard-title">
+      <div class="dashboard-heading">
+        <div><p class="eyebrow">LOCAL COMPUTER · LIVE SUMMARY</p><h2 id="dashboard-title">System overview</h2><p class="dashboard-subtitle">A snapshot of the simulator—not host hardware or Android telemetry.</p></div>
+        <div class="dashboard-actions"><span class="system-state" id="system-state" data-status="locked">LOCKED</span><button id="context-refresh" class="refresh-button" type="button"><span aria-hidden="true">↻</span> Refresh</button></div>
+      </div>
+      <p id="context-status" class="context-status" role="status" aria-live="polite">Unlock the main workspace to load approved context.</p>
+
+      <div class="metric-grid" aria-label="Simulated system metrics">
+        <article class="metric-card">
+          <div class="gauge" id="cpu-gauge" role="img" aria-label="Simulated CPU utilization unavailable">
+            <svg viewBox="0 0 96 96" aria-hidden="true"><circle class="gauge-track" cx="48" cy="48" r="38"/><circle class="gauge-value cpu-value-ring" id="cpu-ring" cx="48" cy="48" r="38"/></svg><span id="cpu-value">--</span>
+          </div>
+          <div class="metric-copy"><span class="metric-label">SIMULATED RESOURCE</span><h3>CPU load</h3><p>Virtual compute activity</p></div>
+        </article>
+        <article class="metric-card">
+          <div class="gauge" id="memory-gauge" role="img" aria-label="Simulated memory utilization unavailable">
+            <svg viewBox="0 0 96 96" aria-hidden="true"><circle class="gauge-track" cx="48" cy="48" r="38"/><circle class="gauge-value memory-value-ring" id="memory-ring" cx="48" cy="48" r="38"/></svg><span id="memory-value">--</span>
+          </div>
+          <div class="metric-copy"><span class="metric-label">SIMULATED RESOURCE</span><h3>Memory</h3><p>App-owned memory model</p></div>
+        </article>
+        <article class="metric-card metric-plain">
+          <div class="metric-icon uptime-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg></div>
+          <div class="metric-copy"><span class="metric-label">SESSION RUNTIME</span><h3 id="uptime-value">--</h3><p>Simulator uptime</p></div>
+        </article>
+        <article class="metric-card metric-plain">
+          <div class="metric-icon files-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 3.5h9l5 5v12H5z"/><path d="M14 3.5v5h5M8 13h8M8 16.5h6"/></svg></div>
+          <div class="metric-copy"><span class="metric-label">VIRTUAL WORKSPACE</span><h3 id="files-value">--</h3><p id="storage-value">Files stay inside the simulator</p></div>
+        </article>
+      </div>
+
+      <div class="service-overview">
+        <div class="service-heading"><div><span class="section-kicker">SERVICE HEALTH</span><p>Application services only</p></div><span id="service-summary" class="service-summary">Waiting for session</span></div>
+        <div id="service-list" class="service-list" aria-live="polite"><span class="service-placeholder">Unlock to view service status</span></div>
+      </div>
+      <div class="dashboard-footnote"><span><i></i> All values are simulated</span><span>No file contents or host diagnostics are included</span></div>
+    </section>
+
+    <section class="workspace-grid" aria-label="Companion workspace">
+      <article class="panel chat-panel" aria-labelledby="conversation-title">
+        <div class="panel-heading"><div><p class="eyebrow">ASK, EXPLORE, UNDERSTAND</p><h2 id="conversation-title">Conversation</h2><p>Informational guidance, not autonomous actions.</p></div><button id="clear" class="quiet-button" type="button">Clear</button></div>
+        <div id="messages" class="messages" aria-live="polite"><div class="bubble assistant">Hi. I can explain the simulated system, its architecture, and service status. I can’t execute commands or inspect virtual file contents.</div></div>
+        <form id="chat-form">
+          <label class="sr-only" for="question">Ask your companion a question</label>
+          <textarea id="question" maxlength="500" rows="2" placeholder="Ask about your system…" required></textarea>
+          <div class="controls"><button type="button" id="mic" class="secondary-button"><span aria-hidden="true">◉</span> Voice input</button><span id="voice-status" class="hint">Speech support depends on your browser.</span><button class="send-button" type="submit">Send <span aria-hidden="true">↗</span></button></div>
+        </form>
+      </article>
+
+      <aside class="sidebar">
+        <section class="panel architecture-panel" aria-labelledby="architecture-title">
+          <div class="panel-heading compact"><div><p class="eyebrow">HOW IT FITS TOGETHER</p><h2 id="architecture-title">Architecture map</h2></div><span id="architecture-release" class="release-tag">—</span></div>
+          <p id="architecture-summary" class="architecture-summary">Unlock the workspace to load the seven-layer simulator catalog.</p>
+          <ul id="context-layers" class="architecture-list"></ul>
+          <div class="process-section"><div class="process-heading"><span class="section-kicker">SIMULATED PROCESSES</span><span id="process-count">—</span></div><ul id="process-list" class="process-list"></ul></div>
+        </section>
+
+        <section class="panel companion-tools" aria-labelledby="tools-title">
+          <p class="eyebrow">COMPANION SETTINGS</p><h2 id="tools-title">Your controls</h2>
+          <label class="toggle"><input id="speak" type="checkbox" checked> Speak assistant replies</label>
+          <div class="safety-note"><span class="safety-icon" aria-hidden="true">✓</span><p><b>You stay in control.</b><br>This companion has no terminal, file-write, publishing, or deployment access.</p></div>
+          <a class="link" href="/control-center.html">Open Master Control Center <span aria-hidden="true">→</span></a>
+        </section>
+      </aside>
+    </section>
+
+    <footer><span>Digital Computer OS</span><span>Local-first · Read-only companion context</span></footer>
+  </main>
+</body>
+</html>

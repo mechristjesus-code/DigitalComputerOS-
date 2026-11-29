@@ -16,8 +16,8 @@ This branch adds a standalone responsive avatar companion page at `/companion.ht
 
 ## Architecture roadmap
 
-1. **Companion UI:** avatar, text chat, optional speech input/output (this branch).
-2. **Context gateway:** server-side, allowlisted read-only context such as system summary, architecture and service health. Do not send file contents by default.
+1. **Companion UI:** avatar, text chat, optional speech input/output (implemented in the companion branch).
+2. **Context gateway:** server-side allowlisted read-only simulator summary, architecture, process states, and service status. `GET /api/assistant/context` requires the existing device session; `POST /api/assistant` receives the same bounded projection. File contents, secrets, activity history, and host diagnostics are excluded.
 3. **Agent planner:** convert user goals into a visible plan with typed, bounded proposed actions. No free-form shell execution.
 4. **Approval broker:** display exact action, target, impact and rollback plan; require a fresh owner confirmation for each consequential action.
 5. **Tool adapters:** narrow modules for virtual workspace operations, snapshots, diagnostics and GitHub workflows. Enforce per-tool schemas and permissions.
@@ -34,6 +34,8 @@ This branch adds a standalone responsive avatar companion page at `/companion.ht
 - Speech input is opt-in and should be treated as user-provided text.
 - Do not claim autonomous work unless a specific connected tool actually performed it.
 - Existing assistant endpoint is informational; it does not grant action capabilities.
+- The Context Gateway emits only simulated values and statically catalogued architecture/service metadata, with an explicit 16 KB serialized-size ceiling.
+- The companion context card uses the authenticated gateway endpoint; no context is fetched without a device session.
 
 ## Termux
 

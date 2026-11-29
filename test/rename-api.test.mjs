@@ -42,7 +42,7 @@ test.before(async () => {
   base = `http://127.0.0.1:${port}`;
   child = spawn(process.execPath, [serverFile], {
     cwd: temp,
-    env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', NODE_ENV: 'test', DCOS_ACCESS_TOKEN: token },
+    env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', NODE_ENV: 'test', DCOS_ACCESS_TOKEN: token, DCOS_DATA_DIR: path.join(temp, 'data') },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   child.stdout.on('data', (chunk) => { output += chunk; });
