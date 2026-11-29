@@ -83,7 +83,7 @@ function renderPage(){
  const render={overview:renderOverview,computer:renderComputer,processes:renderProcesses,files:renderFiles,terminal:renderTerminal,storage:renderStorage,network:renderNetwork,services:renderServices,ai:renderAI,architecture:renderArchitecture,security:renderSecurity,automation:renderAutomation,updates:renderUpdates,settings:renderSettings};
  $('#page-content').innerHTML=render[state.page]();
 }
-async async function loadDiagnostics(){for(const [key,url] of [['host','/api/host/diagnostics'],['diagnostics','/api/diagnostics']]){try{state.cache[key]=await api(url);}catch(e){state.cache[key]={error:e.message};}}}
+async function loadDiagnostics(){for(const [key,url] of [['host','/api/host/diagnostics'],['diagnostics','/api/diagnostics']]){try{state.cache[key]=await api(url);}catch(e){state.cache[key]={error:e.message};}}}
 async function loadCore(){
  const tasks=[['state','/api/state'],['resources','/api/resources'],['services','/api/services'],['architecture','/api/architecture']];
  await Promise.all(tasks.map(async([key,url])=>{try{state.cache[key]=await api(url);}catch(e){state.cache[key]={error:e.message};}}));
