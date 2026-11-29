@@ -1,6 +1,6 @@
 const $ = (s, root=document) => root.querySelector(s);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const state = { page:'overview', files:[], fileQuery:'', fileSort:'path', processQuery:'', processStatus:'all', appQuery:'', appCategory:'all', appFavorites:[], recentApps:[], openApp:null, selectedFile:null, fileContent:'', fileDirty:false, snapshots:[], snapshotPreview:null, backupPreview:null, cache:{} };
+const state = { page:'overview', files:[], fileQuery:'', fileSort:'path', processQuery:'', processStatus:'all', appQuery:'', appCategory:'all', appFavorites:[], recentApps:[], workspaceLayout:'comfortable', openApp:null, selectedFile:null, fileContent:'', fileDirty:false, snapshots:[], snapshotPreview:null, backupPreview:null, cache:{} };
 const pageMeta = {
  overview:['Overview','One control surface for your local digital workspace.'],
  computer:['Computer','Inspect simulated resources separately from opt-in host diagnostics.'],
@@ -38,12 +38,17 @@ function cardMetric(label,value,sub,bar){return '<article class="metric"><div cl
 function panel(title,body){return '<section class="panel"><h2>'+title+'</h2>'+body+'</section>';}
 function empty(text){return '<div class="empty">'+esc(text)+'</div>';}
 function statusTag(text,kind=''){return '<span class="tag '+kind+'">'+esc(text)+'</span>';}
+function renderDesktopShortcuts(){
+ const pinned=state.appFavorites.map(id=>APP_CATALOG.find(app=>app.id===id)).filter(Boolean);
+ const shortcuts=pinned.length?pinned.map(app=>'<button class="desktop-shortcut" data-open-app="'+app.id+'"><span class="app-icon small">'+app.icon+'</span><span>'+esc(app.name)+'</span></button>').join(''):empty('No pinned shortcuts yet. Pin an app in Processes & apps to place it here.');
+ return panel('Desktop shortcuts','<div class="form-row workspace-layout-row"><label for="workspace-layout">Shortcut layout</label><select id="workspace-layout"><option value="comfortable" '+(state.workspaceLayout==='comfortable'?'selected':'')+'>Comfortable</option><option value="compact" '+(state.workspaceLayout==='compact'?'selected':'')+'>Compact</option></select><button class="button" data-go="processes">Manage pinned apps</button></div><div class="desktop-shortcut-grid '+(state.workspaceLayout==='compact'?'compact':'comfortable')+'">'+shortcuts+'</div><p class="muted">Shortcuts open internal simulator windows. Layout preference is saved in this browser only.</p>');
+}
 function renderOverview(){
  const s=state.cache.state||{},sys=s.system||{},res=state.cache.resources||{},services=state.cache.services||{};
  return '<div class="grid metrics">'+cardMetric('SIMULATED CPU',sys.cpu==null?'—':sys.cpu+'%','Virtual engine only',sys.cpu)+cardMetric('SIMULATED MEMORY',sys.memory==null?'—':sys.memory+'%','Virtual memory model',sys.memory)+cardMetric('RUNNING PROCESSES',(s.processes||[]).filter(p=>p.status==='running').length,'Simulator processes')+cardMetric('VIRTUAL FILES',sys.fileCount??'—','Workspace-only storage')+'</div>'+
  '<div class="grid two">'+panel('System status','<div class="list-row"><span>Application mode</span>'+statusTag(sys.mode||'unknown','warn')+'</div><div class="list-row"><span>Service registry</span>'+statusTag(services.status||'not loaded')+'</div><div class="list-row"><span>Architecture layers</span>'+esc((state.cache.architecture?.layers||[]).length||'—')+'</div><div class="list-row"><span>Snapshot retention</span>10 verified local snapshots</div><div class="actions"><button class="button primary" data-go="computer">Inspect computer</button><button class="button" data-go="storage">Open snapshots</button></div>')+
  panel('Quick launch','<div class="actions"><button class="button" data-process="studio" data-action="launch">Launch Project Studio</button><button class="button" data-process="notes" data-action="launch">Launch Notes</button><button class="button" data-go="files">File manager</button><button class="button" data-go="terminal">Safe terminal</button><button class="button" data-go="ai">AI assistant</button></div>')+'</div>'+
- panel('System activity','<div class="list">'+(s.activity||[]).slice(0,8).map(a=>'<div class="list-row"><span>'+esc(a.text)+'</span><small class="muted">'+esc(a.time||'')+'</small></div>').join('')+'</div>');
+ renderDesktopShortcuts()+panel('System activity','<div class="list">'+(s.activity||[]).slice(0,8).map(a=>'<div class="list-row"><span>'+esc(a.text)+'</span><small class="muted">'+esc(a.time||'')+'</small></div>').join('')+'</div>');
 }
 function renderComputer(){
  const sys=state.cache.state?.system||{},r=state.cache.resources||{},h=state.cache.host;
@@ -188,12 +193,13 @@ document.addEventListener('change',event=>{
  if(event.target.id==='file-sort'){state.fileSort=event.target.value;$('#file-list-items').innerHTML=fileRows();}
  if(event.target.id==='process-status'){state.processStatus=event.target.value;$('#process-rows').innerHTML=processRows();}
  if(event.target.id==='app-category'){state.appCategory=event.target.value;const grid=$('.app-grid');if(grid)grid.innerHTML=appCards();}
+ if(event.target.id==='workspace-layout'){state.workspaceLayout=event.target.value==='compact'?'compact':'comfortable';try{localStorage.setItem('dc_workspace_layout',state.workspaceLayout);}catch{}renderPage();}
   
 });
 $('#refresh').addEventListener('click',()=>refreshPage().catch(e=>toast(e.message)));
 $('#lock').addEventListener('click',()=>{sessionStorage.removeItem('dc_access_token');showLock();toast('Workspace locked');});
 $('#unlock-form').addEventListener('submit',unlockSubmit);
  
-try{state.appFavorites=JSON.parse(localStorage.getItem('dc_app_favorites')||'[]').filter(id=>APP_CATALOG.some(app=>app.id===id));state.recentApps=JSON.parse(localStorage.getItem('dc_recent_apps')||'[]').filter(id=>APP_CATALOG.some(app=>app.id===id)).slice(0,5);}catch{state.appFavorites=[];state.recentApps=[];}
+try{state.appFavorites=JSON.parse(localStorage.getItem('dc_app_favorites')||'[]').filter(id=>APP_CATALOG.some(app=>app.id===id));state.recentApps=JSON.parse(localStorage.getItem('dc_recent_apps')||'[]').filter(id=>APP_CATALOG.some(app=>app.id===id)).slice(0,5);state.workspaceLayout=localStorage.getItem('dc_workspace_layout')==='compact'?'compact':'comfortable';}catch{state.appFavorites=[];state.recentApps=[];}
 if(token()){showUnlocked();refreshPage().catch(e=>toast(e.message));}else showLock();
 setPage('overview');
