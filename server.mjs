@@ -7,6 +7,7 @@ import { getSnapshot, getCapabilities, controlProcess, runSafeCommand, listFiles
 import { getRuntimeDiagnostics, startupDiagnostics } from './lib/runtime-diagnostics.mjs';
 import { getSystemArchitecture } from './lib/system-architecture.mjs';
 import { getServiceSnapshot } from './lib/service-registry.mjs';
+import { getResourceSnapshot } from './lib/resource-model.mjs';
 import { loadPluginRegistry, projectPluginRegistry, findPlugin } from './lib/plugin-registry.mjs';
 import { validateConfirmedPluginRequest } from './lib/plugin-intents.mjs';
 
@@ -20,7 +21,7 @@ let deviceToken = process.env.DCOS_ACCESS_TOKEN || '';
 const loginAttempts = new Map();
 const LOGIN_WINDOW_MS = 10 * 60 * 1000;
 const LOGIN_MAX_ATTEMPTS = 8;
-const APP_VERSION = '0.6.0';
+const APP_VERSION = '0.7.0';
 const STARTED_AT = new Date().toISOString();
 let pluginRegistryState = { status: 'unavailable', plugins: [], error: 'Plugin registry is unavailable.' };
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml' };
@@ -53,6 +54,7 @@ const routes = new Map([
 	 ['GET /api/capabilities', getCapabilities],
  ['GET /api/architecture', async () => getSystemArchitecture()],
  ['GET /api/services', async () => { const snapshot = await getSnapshot(); return getServiceSnapshot(snapshot.system.fileCount); }],
+ ['GET /api/resources', async () => getResourceSnapshot(await getSnapshot())],
 	 ['GET /api/status', async () => ({ service: 'Digital Computer OS', version: APP_VERSION, mode: 'simulated', pid: process.pid, startedAt: STARTED_AT, ...getRuntimeDiagnostics({ host: HOST, port: PORT }) })],
 	 ['GET /api/diagnostics', async () => getRuntimeDiagnostics({ host: HOST, port: PORT })],
 	 ['GET /api/plugins', async () => {
