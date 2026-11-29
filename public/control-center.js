@@ -1,6 +1,6 @@
 const $ = (s, root=document) => root.querySelector(s);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const state = { page:'overview', files:[], fileQuery:'', fileSort:'path', processQuery:'', processStatus:'all', appQuery:'', appCategory:'all', appFavorites:[], recentApps:[], workspaceLayout:'comfortable', openApp:null, selectedFile:null, fileContent:'', fileDirty:false, snapshots:[], snapshotPreview:null, backupPreview:null, cache:{} };
+const state = { page:'overview', files:[], fileQuery:'', fileSort:'path', processQuery:'', processStatus:'all', appQuery:'', appCategory:'all', appFavorites:[], recentApps:[], workspaceLayout:'comfortable', windows:[], activeWindowId:null, selectedFile:null, fileContent:'', fileDirty:false, snapshots:[], snapshotPreview:null, backupPreview:null, cache:{} };
 const pageMeta = {
  overview:['Overview','One control surface for your local digital workspace.'],
  computer:['Computer','Inspect simulated resources separately from opt-in host diagnostics.'],
@@ -74,14 +74,21 @@ function appCards(){
   return '<article class="app-card"><div class="app-card-head"><span class="app-icon" aria-hidden="true">'+app.icon+'</span><button class="favorite-button '+(appIsFavorite(app.id)?'active':'')+'" data-favorite="'+app.id+'" aria-label="'+(appIsFavorite(app.id)?'Unpin ':'Pin ')+esc(app.name)+'">'+(appIsFavorite(app.id)?'★':'☆')+'</button></div><div class="app-category">'+esc(app.category)+'</div><h3>'+esc(app.name)+'</h3><p>'+esc(app.summary)+'</p><div class="app-card-foot">'+statusTag(running?'Running':'Stopped',running?'':'warn')+'<button class="button primary" data-open-app="'+app.id+'">'+(running?'Open':'Launch & open')+'</button></div></article>';
  }).join('')||empty('No apps match these filters.');
 }
-function appWindow(){
- const app=APP_CATALOG.find(item=>item.id===state.openApp);if(!app)return '';
+function appWindow(win){
+ const app=APP_CATALOG.find(item=>item.id===win.id);if(!app)return '';
  const proc=(state.cache.state?.processes||[]).find(p=>p.id===app.id);
  let body='';
  if(app.id==='notes')body='<p>Keep text notes in the app-owned virtual workspace. Your notes are not read from the Android filesystem.</p><div class="actions"><button class="button primary" data-go="files">Open virtual file manager</button><button class="button" data-create-note>Start a sample note</button></div>';
  else if(app.id==='studio')body='<p>Plan projects using workspace files and approved simulator commands. This window does not run build tools or execute host commands.</p><div class="actions"><button class="button primary" data-go="files">Open project files</button><button class="button" data-go="terminal">Open safe terminal</button></div>';
  else body='<div class="grid three">'+cardMetric('SIMULATED CPU',(state.cache.state?.system?.cpu??'—')+'%','Virtual engine only')+cardMetric('SIMULATED MEMORY',(state.cache.state?.system?.memory??'—')+'%','Virtual memory model')+cardMetric('RUNNING PROCESSES',(state.cache.state?.processes||[]).filter(p=>p.status==='running').length,'Simulator process catalog')+'</div><div class="actions"><button class="button primary" data-go="computer">Full resource view</button></div>';
- return '<section class="app-window panel" role="region" aria-label="'+esc(app.name)+' window"><div class="app-window-title"><div><span class="app-icon small">'+app.icon+'</span><span><b>'+esc(app.name)+'</b><small>'+esc(app.category)+' · '+(proc?.status==='running'?'Running':'Stopped')+'</small></span></div><button class="button" id="close-app-window">Close window</button></div>'+body+'</section>';
+ const active=state.activeWindowId===win.id;
+ return '<section class="app-window panel '+(win.maximized?'maximized':'')+(active?' active':'')+'" data-window-id="'+win.id+'" role="region" aria-label="'+esc(app.name)+' window" style="z-index:'+win.z+'"><div class="app-window-title" data-window-focus="'+win.id+'"><div><span class="app-icon small">'+app.icon+'</span><span><b>'+esc(app.name)+'</b><small>'+esc(app.category)+' · '+(proc?.status==='running'?'Running':'Stopped')+'</small></span></div><div class="window-controls"><button class="window-control" data-window-action="minimize" data-window-id="'+win.id+'" aria-label="Minimize '+esc(app.name)+'">−</button><button class="window-control" data-window-action="maximize" data-window-id="'+win.id+'" aria-label="'+(win.maximized?'Restore ':'Maximize ')+esc(app.name)+'">'+(win.maximized?'❐':'□')+'</button><button class="window-control close" data-window-action="close" data-window-id="'+win.id+'" aria-label="Close '+esc(app.name)+'">×</button></div></div><div class="app-window-body">'+body+'</div></section>';
+}
+function renderWindowManager(){
+ const visible=state.windows.filter(win=>!win.minimized);
+ const windows=visible.map((win,index)=>appWindow(win).replace('style="z-index:'+win.z+'"','style="z-index:'+win.z+';--window-offset:'+Math.min(index,4)+'"')).join('');
+ const taskbar=state.windows.map(win=>{const app=APP_CATALOG.find(item=>item.id===win.id);return app?'<button class="taskbar-item '+(state.activeWindowId===win.id&&!win.minimized?'active':'')+'" data-window-action="restore" data-window-id="'+win.id+'">'+app.icon+' '+esc(app.name)+(win.minimized?' · minimized':'')+'</button>':'';}).join('');
+ return '<section class="window-manager" aria-label="Simulator desktop window manager"><div class="window-stage">'+(windows||'<div class="window-stage-empty">No open windows. Launch an app from Processes & apps or a desktop shortcut.</div>')+'</div><div class="window-taskbar"><span class="taskbar-label">OPEN WINDOWS</span><div class="taskbar-items">'+(taskbar||'<span class="muted">No active apps</span>')+'</div></div></section>';
 }
 function renderProcesses(){
  const pinned=APP_CATALOG.filter(app=>appIsFavorite(app.id));
@@ -121,7 +128,7 @@ function renderUpdates(){return panel('Safe updates','<p>The repository includes
 function renderSettings(){return panel('Browser & local settings','<div class="list-row"><span>Interface version</span>Control Center v1.0 preview</div><div class="list-row"><span>API origin</span>'+esc(location.origin)+'</div><div class="list-row"><span>Session state</span>'+statusTag(token()?'Unlocked':'Locked',token()?'':'warn')+'</div><div class="actions"><button class="button" id="refresh-all">Refresh all data</button><button class="button danger" data-action="lock">Lock session</button></div><p>Theme and device-level Android settings are not modified by this application.</p>');}
 function renderPage(){
  const render={overview:renderOverview,computer:renderComputer,processes:renderProcesses,files:renderFiles,terminal:renderTerminal,storage:renderStorage,network:renderNetwork,services:renderServices,ai:renderAI,architecture:renderArchitecture,security:renderSecurity,automation:renderAutomation,updates:renderUpdates,settings:renderSettings};
- $('#page-content').innerHTML=render[state.page]();
+ $('#page-content').innerHTML=render[state.page]()+renderWindowManager();
 }
 async function loadDiagnostics(){try{state.cache.diagnostics=await api('/api/diagnostics');}catch(e){state.cache.diagnostics={error:e.message};}}
 async function loadHostDiagnostics(){try{state.cache.host=await api('/api/host/diagnostics');renderPage();toast('Host diagnostics loaded on request');}catch(e){state.cache.host={error:e.message};renderPage();toast(e.message);}}
@@ -138,9 +145,31 @@ async function unlockSubmit(event){event.preventDefault();const value=$('#device
 async function processAction(id,action){if(!confirm((action==='launch'?'Launch ':'Apply '+action+' to ')+id+' in the simulator?'))return;try{await api('/api/process',{method:'POST',body:JSON.stringify({id,action})});toast('Simulator process updated');await refreshPage();}catch(e){toast(e.message);}}
 function persistAppPrefs(){try{localStorage.setItem('dc_app_favorites',JSON.stringify(state.appFavorites));localStorage.setItem('dc_recent_apps',JSON.stringify(state.recentApps));}catch{}}
 function toggleFavorite(id){if(!APP_CATALOG.some(app=>app.id===id))return;state.appFavorites=appIsFavorite(id)?state.appFavorites.filter(item=>item!==id):[...state.appFavorites,id];persistAppPrefs();renderPage();}
+function focusWindow(id){
+ const win=state.windows.find(item=>item.id===id);if(!win)return;
+ win.minimized=false;state.activeWindowId=id;
+ state.windows.forEach(item=>{if(item.id===id)item.z=Math.max(1,...state.windows.map(w=>w.z||1))+1;});
+ renderPage();
+}
+function handleWindowAction(id,action){
+ const win=state.windows.find(item=>item.id===id);if(!win)return;
+ if(action==='close'){state.windows=state.windows.filter(item=>item.id!==id);if(state.activeWindowId===id)state.activeWindowId=state.windows.filter(item=>!item.minimized).at(-1)?.id||null;}
+ else if(action==='minimize'){win.minimized=true;if(state.activeWindowId===id)state.activeWindowId=state.windows.filter(item=>!item.minimized).at(-1)?.id||null;}
+ else if(action==='maximize'){win.maximized=!win.maximized;win.minimized=false;state.activeWindowId=id;}
+ else if(action==='restore'){win.minimized=false;state.activeWindowId=id;}
+ renderPage();
+}
 async function launchAppWindow(id){
  if(!APP_CATALOG.some(app=>app.id===id)){toast('App is not in the approved catalog');return;}
- try{const proc=(state.cache.state?.processes||[]).find(p=>p.id===id);if(proc?.status!=='running')await api('/api/process',{method:'POST',body:JSON.stringify({id,action:'launch'})});state.openApp=id;state.recentApps=[id,...state.recentApps.filter(item=>item!==id)].slice(0,5);persistAppPrefs();await loadCore();renderPage();toast('Opened '+APP_CATALOG.find(app=>app.id===id).name+' in simulator');}catch(e){toast(e.message);}
+ try{
+  const proc=(state.cache.state?.processes||[]).find(p=>p.id===id);
+  if(proc?.status!=='running')await api('/api/process',{method:'POST',body:JSON.stringify({id,action:'launch'})});
+  let win=state.windows.find(item=>item.id===id);
+  if(!win){win={id,minimized:false,maximized:false,z:state.windows.reduce((n,item)=>Math.max(n,item.z||1),0)+1};state.windows.push(win);}
+  win.minimized=false;state.activeWindowId=id;
+  state.recentApps=[id,...state.recentApps.filter(item=>item!==id)].slice(0,5);persistAppPrefs();
+  await loadCore();toast('Opened '+APP_CATALOG.find(app=>app.id===id).name+' in simulator');
+ }catch(e){toast(e.message);}
 }
 async function refreshFiles(){const d=await api('/api/files');state.files=d.files||[];renderPage();}
 async function selectFile(path){if(state.fileDirty&&!confirm('Discard unsaved edits before opening another file?'))return;try{const d=await api('/api/files/read',{method:'POST',body:JSON.stringify({path})});state.selectedFile=d.path;state.fileContent=d.content;state.fileDirty=false;renderPage();}catch(e){toast(e.message);}}
@@ -154,6 +183,9 @@ async function previewSnapshot(id){try{const p=await api('/api/snapshots/preview
 async function importBackupPreview(file){try{const data=JSON.parse(await file.text());const p=await api('/api/backup/preview',{method:'POST',body:JSON.stringify(data)});state.backupPreview=data;$('#backup-preview').innerHTML='<div class="snapshot-card"><b>Backup preview</b><pre class="terminal">'+esc(JSON.stringify(p,null,2))+'</pre><button id="import-backup-confirm" class="button danger">Confirm restore backup</button></div>';$('#import-backup-confirm').addEventListener('click',async()=>{if(!confirm('Import this backup into the virtual workspace? Existing workspace state will be replaced.'))return;try{await api('/api/backup',{method:'POST',body:JSON.stringify(state.backupPreview)});toast('Backup imported');state.backupPreview=null;await refreshPage();}catch(e){toast(e.message);}});}catch(e){toast('Backup preview failed: '+e.message);}}
 async function askAI(event){event.preventDefault();const q=$('#ai-question').value.trim();if(q.length<2)return;$('#ai-answer').textContent='Thinking…';try{const d=await api('/api/assistant',{method:'POST',body:JSON.stringify({question:q})});$('#ai-answer').textContent=d.answer||'No answer returned.';}catch(e){$('#ai-answer').textContent=e.message;}}
 document.addEventListener('click',async event=>{
+ const windowAction=event.target.closest('[data-window-action]');if(windowAction){handleWindowAction(windowAction.dataset.windowId,windowAction.dataset.windowAction);return;}
+ const windowFocus=event.target.closest('[data-window-focus]');if(windowFocus){focusWindow(windowFocus.dataset.windowFocus);return;}
+ const windowSurface=event.target.closest('[data-window-id]');if(windowSurface&&state.activeWindowId!==windowSurface.dataset.windowId){state.activeWindowId=windowSurface.dataset.windowId;}
  const openApp=event.target.closest('[data-open-app]');if(openApp){launchAppWindow(openApp.dataset.openApp);return;}
  const favorite=event.target.closest('[data-favorite]');if(favorite){toggleFavorite(favorite.dataset.favorite);return;}
  const nav=event.target.closest('[data-page]');if(nav){setPage(nav.dataset.page);return;}
@@ -168,8 +200,8 @@ document.addEventListener('click',event=>{
  if(event.target.id==='new-file'){if(state.fileDirty&&!confirm('Discard unsaved edits and start a new file?'))return;state.selectedFile=null;state.fileContent='';state.fileDirty=false;renderPage();$('#file-path').focus();}
  if(event.target.id==='reload-files')refreshFiles().catch(e=>toast(e.message));
  if(event.target.id==='clear-process-filters'){state.processQuery='';state.processStatus='all';renderPage();}
- if(event.target.id==='close-app-window'){state.openApp=null;renderPage();}
- if(event.target.closest('[data-create-note]')){state.openApp=null;setPage('files');if(!state.fileDirty){state.selectedFile=null;state.fileContent='';renderPage();$('#file-path')?.focus();}}
+ 
+ if(event.target.closest('[data-create-note]')){setPage('files');if(!state.fileDirty){state.selectedFile=null;state.fileContent='';renderPage();$('#file-path')?.focus();}}
 
  if(event.target.id==='read-file')selectFile($('#file-path').value.trim());
  if(event.target.id==='save-file')saveFile();
