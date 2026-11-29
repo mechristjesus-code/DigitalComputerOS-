@@ -76,9 +76,9 @@ test('app launcher catalogs approved simulator apps with search, categories, fav
   assert.match(js, /dc_recent_apps/);
 });
 test('app windows remain inside the simulator and use only the approved process API', () => {
-  assert.match(js, /function appWindow\(\)/);
+  assert.match(js, /function appWindow\(win\)/);
   assert.match(js, /data-open-app=/);
-  assert.match(js, /id="close-app-window"/);
+  assert.match(js, /data-window-action="close"/);
   assert.match(js, /async function launchAppWindow/);
   assert.match(js, /\/api\/process/);
   assert.match(js, /never launches an Android app/);
