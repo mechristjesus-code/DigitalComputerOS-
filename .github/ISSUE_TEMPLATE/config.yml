@@ -1,8 +1,8 @@
 blank_issues_enabled: true
 contact_links:
   - name: Security vulnerability reporting
-    url: https://github.com/mechristjesus-code/DigitalComputerOS-/security/advisories/new
-    about: Report security issues privately; do not post tokens, backups, or private device data.
+    url: https://github.com/mechristjesus-code/DigitalComputerOS-/blob/main/SECURITY.md
+    about: Read the repository's security reporting instructions; never post tokens, backups, or private device data.
   - name: Project documentation
     url: https://github.com/mechristjesus-code/DigitalComputerOS-/tree/main/docs
     about: Read the user manual, architecture, operations, and GitHub automation guides.
