@@ -32,6 +32,7 @@ function setPage(page){
  if(!pageMeta[page])return;state.page=page;$('#page-heading').textContent=pageMeta[page][0];$('#page-subtitle').textContent=pageMeta[page][1];
  document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.page===page));
  renderPage();
+ if(page==='computer'||page==='network')loadDiagnostics().then(()=>{if(state.page===page)renderPage();}).catch(()=>{});
 }
 function cardMetric(label,value,sub,bar){return '<article class="metric"><div class="label">'+esc(label)+'</div><strong>'+esc(value)+'</strong><small>'+esc(sub)+'</small>'+(bar===undefined?'':'<div class="bar"><i style="width:'+Math.max(0,Math.min(100,Number(bar)||0))+'%"></i></div>')+'</article>';}
 function panel(title,body){return '<section class="panel"><h2>'+title+'</h2>'+body+'</section>';}
@@ -72,7 +73,7 @@ function renderServices(){
 function renderAI(){return panel('Read-only AI assistant','<p>Ask about the simulator status. The assistant has no shell, filesystem, process, network or restore tools. Provider credentials remain server-side and are never sent to the browser.</p><form id="ai-form" class="form-row"><input id="ai-question" maxlength="500" placeholder="Explain the current simulated memory usage"><button class="button primary">Ask</button></form><div id="ai-answer" class="terminal">Assistant responses appear here. If no provider is configured, the server reports that honestly.</div>');}
 function renderArchitecture(){
  const data=state.cache.architecture||{},layers=data.layers||[];
- return panel('System architecture','<p>Each component is identified as implemented or planned. Planned components are not represented as working features.</p><div class="grid two">'+layers.map(l=>'<article class="snapshot-card"><h3>'+esc(l.name||l.id)+'</h3><p>'+esc(l.description||'')+'</p>'+statusTag(l.status||'unspecified',(l.status||'').toLowerCase()==='available'?'':'warn')+'</article>').join('')+'</div><pre class="terminal">'+esc(JSON.stringify(data,null,2))+'</pre>');
+ return panel('System architecture','<p>Each component is identified as implemented or planned. Planned components are not represented as working features.</p><div class="grid two">'+layers.map(l=>'<article class="snapshot-card"><h3>'+esc(l.name||l.id)+'</h3><p>'+esc(l.description||'')+'</p>'+(l.components||[]).map(c=>'<div class="list-row"><span><b>'+esc(c.name||c.id)+'</b><br><small class="muted">'+esc(c.implementation||'')+'</small></span>'+statusTag(c.status||'unspecified',c.status==='available'?'':'warn')+'</div>').join('')+'</article>').join('')+'</div><pre class="terminal">'+esc(JSON.stringify(data.summary||{},null,2))+'</pre>');
 }
 function renderSecurity(){return '<div class="grid two">'+panel('Active session','<div class="list-row"><span>Authentication</span>'+statusTag(token()?'Session token present':'Locked',token()?'':'warn')+'</div><div class="list-row"><span>Token storage</span>Browser sessionStorage</div><div class="list-row"><span>Session lifetime</span>12 hours (server policy)</div><div class="actions"><button class="button danger" data-action="lock">Lock this workspace</button></div>')+panel('Protection boundaries','<ul class="muted"><li>API routes require an authenticated session.</li><li>Default listener is 127.0.0.1.</li><li>Terminal commands are allowlisted; no host shell.</li><li>File manager is virtual workspace only.</li><li>Snapshots are local and digest-verified; SHA-256 is integrity detection, not a digital signature.</li><li>No secret values are displayed in this panel.</li></ul>')+'</div>';}
 function renderAutomation(){return panel('Automation capability','<div class="notice">No local automation scheduler API is exposed by this release.</div><p>Workflow scheduling, background jobs, event triggers, run history and task permissions are planned integration work. The GitHub Master Project Monitor is a separate ChatGPT automation and is not controlled from this local app.</p>'+statusTag('PLANNED','warn'));}
@@ -82,10 +83,11 @@ function renderPage(){
  const render={overview:renderOverview,computer:renderComputer,processes:renderProcesses,files:renderFiles,terminal:renderTerminal,storage:renderStorage,network:renderNetwork,services:renderServices,ai:renderAI,architecture:renderArchitecture,security:renderSecurity,automation:renderAutomation,updates:renderUpdates,settings:renderSettings};
  $('#page-content').innerHTML=render[state.page]();
 }
+async function loadDiagnostics(){for(const [key,url] of [['host','/api/host/diagnostics'],['diagnostics','/api/diagnostics']]){try{state.cache[key]=await api(url);}catch(e){state.cache[key]={error:e.message};}}}
 async function loadCore(){
  const tasks=[['state','/api/state'],['resources','/api/resources'],['services','/api/services'],['architecture','/api/architecture']];
  await Promise.all(tasks.map(async([key,url])=>{try{state.cache[key]=await api(url);}catch(e){state.cache[key]={error:e.message};}}));
- if(state.page==='computer'||state.page==='network'){for(const [key,url] of [['host','/api/host/diagnostics'],['diagnostics','/api/diagnostics']]){try{state.cache[key]=await api(url);}catch(e){state.cache[key]={error:e.message};}}}
+ if(state.page==='computer'||state.page==='network')await loadDiagnostics();
  try{const d=await api('/api/snapshots');state.snapshots=d.snapshots||[];}catch{}
  try{const d=await api('/api/files');state.files=d.files||[];}catch{}
  renderPage();
@@ -94,7 +96,7 @@ async function refreshPage(){if(!token()){showLock();return;}showUnlocked();awai
 async function unlockSubmit(event){event.preventDefault();const value=$('#device-token').value;try{const result=await api('/api/auth/login',{method:'POST',body:JSON.stringify({token:value})});sessionStorage.setItem('dc_access_token',result.sessionToken);$('#device-token').value='';showUnlocked();toast('Workspace unlocked');await refreshPage();}catch(e){toast(e.message);}}
 async function processAction(id,action){if(!confirm((action==='launch'?'Launch ':'Apply '+action+' to ')+id+' in the simulator?'))return;try{await api('/api/process',{method:'POST',body:JSON.stringify({id,action})});toast('Simulator process updated');await refreshPage();}catch(e){toast(e.message);}}
 async function refreshFiles(){const d=await api('/api/files');state.files=d.files||[];renderPage();}
-async function selectFile(path){try{const d=await api('/api/files/read',{method:'POST',body:JSON.stringify({path})});state.selectedFile=d.path;state.fileContent=d.content;state.fileDirty=false;renderPage();}catch(e){toast(e.message);}}
+async function selectFile(path){if(state.fileDirty&&!confirm('Discard unsaved edits before opening another file?'))return;try{const d=await api('/api/files/read',{method:'POST',body:JSON.stringify({path})});state.selectedFile=d.path;state.fileContent=d.content;state.fileDirty=false;renderPage();}catch(e){toast(e.message);}}
 async function saveFile(){const path=$('#file-path').value.trim(),content=$('#file-content').value;if(!path){toast('Enter an absolute virtual path');return;}try{await api('/api/files',{method:'PUT',body:JSON.stringify({path,content})});state.selectedFile=path;state.fileContent=content;state.fileDirty=false;await refreshFiles();toast('Virtual file saved');}catch(e){toast(e.message);}}
 async function deleteFile(){const path=state.selectedFile;if(!path||!confirm('Delete virtual file '+path+'? This cannot be undone without a backup.'))return;try{await api('/api/files?path='+encodeURIComponent(path),{method:'DELETE'});state.selectedFile=null;state.fileContent='';await refreshFiles();toast('Virtual file deleted');}catch(e){toast(e.message);}}
 async function runTerminal(event){event.preventDefault();const input=$('#terminal-command').value.trim();if(!input)return;const out=$('#terminal-output');try{const d=await api('/api/terminal',{method:'POST',body:JSON.stringify({command:input})});out.textContent+='\n$ '+input+'\n'+(d.output||'');}catch(e){out.textContent+='\n$ '+input+'\nERROR: '+e.message;}out.scrollTop=out.scrollHeight;$('#terminal-command').value='';}
@@ -105,6 +107,7 @@ async function importBackupPreview(file){try{const data=JSON.parse(await file.te
 async function askAI(event){event.preventDefault();const q=$('#ai-question').value.trim();if(q.length<2)return;$('#ai-answer').textContent='Thinking…';try{const d=await api('/api/assistant',{method:'POST',body:JSON.stringify({question:q})});$('#ai-answer').textContent=d.answer||'No answer returned.';}catch(e){$('#ai-answer').textContent=e.message;}}
 document.addEventListener('click',async event=>{
  const nav=event.target.closest('[data-page]');if(nav){setPage(nav.dataset.page);return;}
+ const file=event.target.closest('[data-file]');if(file){selectFile(file.dataset.file);return;}
  const go=event.target.closest('[data-go]');if(go){setPage(go.dataset.go);return;}
  const proc=event.target.closest('[data-process]');if(proc){processAction(proc.dataset.process,proc.dataset.action);return;}
  const preview=event.target.closest('[data-preview-snapshot]');if(preview){previewSnapshot(preview.dataset.previewSnapshot);return;}
@@ -122,6 +125,7 @@ document.addEventListener('click',event=>{
  if(event.target.id==='export-backup')exportBackup();
  if(event.target.id==='refresh-all'||event.target.id==='refresh')refreshPage().catch(e=>toast(e.message));
 });
+document.addEventListener('input',event=>{if(event.target.id==='file-content')state.fileDirty=true;});
 document.addEventListener('change',event=>{
  if(event.target.id==='file-content')state.fileDirty=true;
  if(event.target.id==='backup-file'&&event.target.files?.[0])importBackupPreview(event.target.files[0]);
