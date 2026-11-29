@@ -19,3 +19,13 @@
 .chip{border:1px solid var(--line);background:#302638;color:var(--text);border-radius:20px;padding:7px 10px;font-size:10px;cursor:pointer}
 @media(max-width:900px){.app-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.app-grid{grid-template-columns:1fr}.app-card p{min-height:0}}
+
+/* Overview desktop shortcuts and saved workspace layout */
+.workspace-layout-row{align-items:center}
+.workspace-layout-row label{color:var(--muted);font-size:10px}
+.desktop-shortcut-grid{display:grid;gap:9px;margin:10px 0}
+.desktop-shortcut-grid.comfortable{grid-template-columns:repeat(auto-fill,minmax(155px,1fr))}
+.desktop-shortcut-grid.compact{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}
+.desktop-shortcut{display:flex;align-items:center;gap:9px;text-align:left;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--text);padding:10px;min-width:0;font-size:10px;cursor:pointer}
+.desktop-shortcut:hover{border-color:var(--amber);background:#342a39}
+.desktop-shortcut span:last-child{overflow-wrap:anywhere}
