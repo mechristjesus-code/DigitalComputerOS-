@@ -86,7 +86,7 @@ test('health and authenticated capabilities expose the same safe manifest', asyn
   const health = await request('/api/health', { authenticated: false });
   const capabilities = await request('/api/capabilities');
   assert.equal(health.status, 200);
-  assert.equal(health.body.version, '0.7.0');
+  assert.equal(health.body.version, '0.8.0');
   assert.equal(capabilities.status, 200);
   assert.deepEqual(health.body.capabilities, capabilities.body.capabilities);
   assert.equal(capabilities.body.mode, 'simulated');
@@ -96,12 +96,29 @@ test('architecture API is authenticated and returns the bounded seven-layer cata
   assert.equal(denied.status, 401);
   const response = await request('/api/architecture');
   assert.equal(response.status, 200);
-  assert.equal(response.body.release, '0.7.0');
+  assert.equal(response.body.release, '0.8.0');
   assert.equal(response.body.mode, 'simulated');
   assert.deepEqual(response.body.layers.map((layer) => layer.id), ['computer', 'operating-system', 'virtual-machine', 'server', 'desktop', 'storage', 'ai']);
   assert.equal(response.body.summary.layerCount, 7);
   assert.ok(response.body.summary.availableCount > 0);
   assert.ok(response.body.summary.plannedCount > 0);
+  assert.equal(JSON.stringify(response.body).includes(token), false);
+});
+test('host diagnostics API is authenticated and returns a privacy-bounded host snapshot', async () => {
+  const denied = await request('/api/host/diagnostics', { authenticated: false });
+  assert.equal(denied.status, 401);
+  const response = await request('/api/host/diagnostics');
+  assert.equal(response.status, 200);
+  assert.equal(response.body.schemaVersion, 1);
+  assert.equal(response.body.mode, 'host');
+  assert.equal(typeof response.body.runtime.platform, 'string');
+  assert.equal(typeof response.body.runtime.architecture, 'string');
+  assert.equal(typeof response.body.cpu.logicalCores, 'number');
+  assert.equal(typeof response.body.memory.totalBytes, 'number');
+  assert.equal(response.body.memory.usedBytes + response.body.memory.freeBytes, response.body.memory.totalBytes);
+  for (const key of ['hostname', 'username', 'cwd', 'env', 'deviceId', 'serial', 'processes']) {
+    assert.equal(Object.hasOwn(response.body, key), false, key);
+  }
   assert.equal(JSON.stringify(response.body).includes(token), false);
 });
 test('resource API is authenticated and returns bounded simulated resource accounting', async () => {
