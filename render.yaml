@@ -3,6 +3,7 @@ services:
     name: digital-computer-os
     runtime: docker
     plan: starter
+    autoDeploy: false
     dockerfilePath: ./Dockerfile
     healthCheckPath: /api/health
     envVars:
