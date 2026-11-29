@@ -10,12 +10,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: dcos-ci-\${{ github.workflow }}-\${{ github.ref }}
+  group: dcos-ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   test:
-    name: Tests (Node \${{ matrix.node }})
+    name: Tests (Node ${{ matrix.node }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: \${{ matrix.node }}
+          node-version: ${{ matrix.node }}
       - name: Install from lockfile
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Verify JavaScript and Termux shell syntax
@@ -38,7 +38,7 @@ jobs:
         if: matrix.node == 22
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: dcos-simulator-fixture-\${{ github.run_number }}
+          name: dcos-simulator-fixture-${{ github.run_number }}
           path: test-artifacts/state-fixture.json
           retention-days: 7
 
@@ -61,6 +61,6 @@ jobs:
       - name: Upload software bill of materials
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: dcos-sbom-\${{ github.sha }}
+          name: dcos-sbom-${{ github.sha }}
           path: dcos-sbom.spdx.json
           retention-days: 30
