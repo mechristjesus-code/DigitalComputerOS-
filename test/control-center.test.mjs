@@ -81,6 +81,6 @@ test('app windows remain inside the simulator and use only the approved process 
   assert.match(js, /id="close-app-window"/);
   assert.match(js, /async function launchAppWindow/);
   assert.match(js, /\/api\/process/);
-  assert.match(js, /does not launch an Android app/);
+  assert.match(js, /never launches an Android app/);
   assert.doesNotMatch(js, /\bwindow\.open\s*\(|\bchild_process\b|execSync|spawnSync/);
 });
