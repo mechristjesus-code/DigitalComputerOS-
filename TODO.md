@@ -1,5 +1,14 @@
 # TODO
 
+## v0.9 delivered in this branch
+
+- [x] Local point-in-time snapshots stored separately from existing backup files.
+- [x] SHA-256 payload integrity checks; corrupted snapshots cannot be previewed or restored.
+- [x] Authenticated list/create/preview/restore API with explicit digest-bound restore confirmation.
+- [x] Automatic pre-restore safety snapshot and bounded 10-item / 5 MiB retention policy.
+- [x] Existing backup schema 1 and 2 formats remain unchanged.
+- [x] Unit and HTTP tests for immutability, corruption, retention, authentication, and restore safeguards.
+
 ## v0.8 delivered in this branch
 
 - [x] Authenticated, on-demand host diagnostics endpoint separate from simulated resource metrics.
@@ -51,6 +60,6 @@
 - [x] Implement a validated service metadata boundary behind the v0.6 architecture catalog.
 - [x] Add a computer resource/process abstraction while keeping simulator telemetry explicitly labeled.
 - [ ] Design an isolated VM profile and disk/network adapter interface before implementing any hypervisor.
-- [ ] Add a storage adapter and verified snapshot/restore tests without changing existing backup schemas.
+- [x] Add a local storage snapshot adapter and verified snapshot/restore tests without changing existing backup schemas.
 - [ ] Add local AI provider interface with no shell tools, explicit user confirmation, and secret isolation.
 - [x] Add opt-in host/runtime diagnostics that distinguish host metrics from simulated machine metrics. Android-specific sensor and hardware discovery remains future work.
