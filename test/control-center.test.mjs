@@ -93,3 +93,25 @@ test('overview desktop shortcuts reflect pinned apps and persist a bounded layou
   assert.match(js, /data-open-app=/);
   assert.match(js, /Manage pinned apps/);
 });
+
+test('window manager supports multiple internal app windows and a taskbar', () => {
+  assert.match(js, /windows:\[\]/);
+  assert.match(js, /function renderWindowManager\(\)/);
+  assert.match(js, /function focusWindow\(id\)/);
+  assert.match(js, /function handleWindowAction\(id,action\)/);
+  assert.match(js, /data-window-action="minimize"/);
+  assert.match(js, /data-window-action="maximize"/);
+  assert.match(js, /data-window-action="close"/);
+  assert.match(js, /data-window-action="restore"/);
+  assert.match(js, /window-taskbar/);
+  assert.match(js, /No open windows/);
+});
+test('window close and minimize do not stop simulator processes or invoke host process APIs', () => {
+  const manager = js.slice(js.indexOf('function handleWindowAction'), js.indexOf('async function launchAppWindow'));
+  assert.doesNotMatch(manager, /\/api\/process|child_process|execSync|spawnSync/);
+  assert.match(manager, /action==='close'/);
+  assert.match(manager, /action==='minimize'/);
+  assert.match(manager, /action==='maximize'/);
+  assert.match(manager, /action==='restore'/);
+  assert.doesNotMatch(js, /state\.openApp/);
+});
