@@ -3,7 +3,7 @@ import path from 'node:path';
 import { readFile, stat, mkdir, writeFile } from 'node:fs/promises';
 import { randomBytes, timingSafeEqual, createHmac } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { getSnapshot, getCapabilities, controlProcess, runSafeCommand, listFiles, readVirtualFile, writeVirtualFile, renameVirtualFile, deleteVirtualFile, exportBackup, previewBackup, importBackup } from './lib/computer-core.mjs';
+import { getSnapshot, getCapabilities, controlProcess, runSafeCommand, listFiles, readVirtualFile, writeVirtualFile, renameVirtualFile, deleteVirtualFile, exportBackup, previewBackup, importBackup, importBackupWithCheckpoint } from './lib/computer-core.mjs';
 import { getRuntimeDiagnostics, startupDiagnostics } from './lib/runtime-diagnostics.mjs';
 import { getSystemArchitecture } from './lib/system-architecture.mjs';
 import { getServiceSnapshot } from './lib/service-registry.mjs';
@@ -75,9 +75,10 @@ const routes = new Map([
    const snapshot = await readSnapshot(id, { directory: path.join(DATA_DIR, 'snapshots') });
    if (snapshot.sha256 !== confirmDigest) throw Object.assign(new Error('Restore confirmation digest does not match this snapshot.'), { status: 409 });
    await previewBackup(snapshot.backup);
-   const safetySnapshot = await createSnapshot(await exportBackup(), { directory: path.join(DATA_DIR, 'snapshots') });
-   const restored = await importBackup(snapshot.backup);
-   return { ...restored, restoredSnapshotId: snapshot.id, safetySnapshotId: safetySnapshot.id, integrityValid: true };
+   let safetySnapshot;
+   const restored = await importBackupWithCheckpoint(snapshot.backup, (currentBackup) => createSnapshot(currentBackup, { directory: path.join(DATA_DIR, 'snapshots') }));
+   safetySnapshot = (await listSnapshots({ directory: path.join(DATA_DIR, 'snapshots') })).find((item) => item.integrityValid && item.sha256 !== snapshot.sha256);
+   return { ...restored, restoredSnapshotId: snapshot.id, safetySnapshotId: safetySnapshot?.id ?? null, integrityValid: true };
  }],
 	 ['GET /api/status', async () => ({ service: 'Digital Computer OS', version: APP_VERSION, mode: 'simulated', pid: process.pid, startedAt: STARTED_AT, ...getRuntimeDiagnostics({ host: HOST, port: PORT }) })],
 	 ['GET /api/diagnostics', async () => getRuntimeDiagnostics({ host: HOST, port: PORT })],
