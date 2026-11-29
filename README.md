@@ -2,7 +2,7 @@
 
 A local-first digital-computer simulator and web control desk. The repository is the blueprint; the phone or server that runs Node supplies the actual hardware. The CPU/RAM readings and processes are simulated, and the terminal can run only predefined simulator commands. The virtual file manager edits app-owned text files, not arbitrary Android files.
 
-## Current development target: v0.7.0
+## Current development target: v0.8.0
 
 The v0.5 development branch adds a read-only modular architecture catalog across computer, operating system, virtual machine, server, desktop, storage, and AI layers. It distinguishes implemented simulator features from planned components; it does not claim to provide a physical kernel, real VM, database server, remote access, or autonomous AI agents.
 
@@ -135,3 +135,8 @@ From the existing checkout, run `npm run upgrade:termux` or `bash scripts/upgrad
 ## v0.7 simulated resource model
 
 The authenticated `GET /api/resources` endpoint adds a read-only resource projection: four virtual CPU cores, a 2,048 MB simulated memory capacity, a 1 GiB virtual workspace capacity, and per-process allocation summaries. These values are generated from simulator state only; they are not Android or host hardware measurements. The endpoint does not inspect host metrics, run shell commands, or change simulator state. Existing state and backup formats remain unchanged. See [v0.7 resource model notes](docs/V0.7-RESOURCE-MODEL.md).
+
+
+## v0.8 opt-in host diagnostics
+
+The authenticated `GET /api/host/diagnostics` endpoint reports a small on-demand snapshot of the machine running Node.js: platform identifier, CPU architecture, Node.js version/support, logical core count, total/free/used memory, and uptime. This is real host/runtime information and is separate from the simulated `GET /api/resources` model. It is evaluated only when requested; there is no background polling. The response excludes hostname, username, paths, environment variables, network addresses, device identifiers, process listings, and file contents. On Android, Node may identify the platform as `linux`; this endpoint does not claim Android-specific hardware discovery. See [v0.8 host diagnostics notes](docs/V0.8-HOST-DIAGNOSTICS.md).
