@@ -1,6 +1,6 @@
 {
   "name": "digital-computer-os",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "description": "Portable local-first simulated computer dashboard",
   "type": "module",
@@ -10,7 +10,7 @@
     "test": "node --test test/*.test.mjs",
     "backup:fixture": "node scripts/make-fixture-backup.mjs",
     "diagnose": "node scripts/diagnose.mjs",
-    "check": "node --check server.mjs && node --check lib/computer-core.mjs && node --check lib/plugin-registry.mjs && node --check lib/plugin-intents.mjs && node --check lib/runtime-diagnostics.mjs && node --check lib/service-registry.mjs && node --check lib/system-architecture.mjs && node --check scripts/diagnose.mjs && node --check public/app.js && node --check public/workspace-editor.js && bash -n scripts/upgrade-termux.sh",
+    "check": "node --check server.mjs && node --check lib/computer-core.mjs && node --check lib/plugin-registry.mjs && node --check lib/plugin-intents.mjs && node --check lib/runtime-diagnostics.mjs && node --check lib/service-registry.mjs && node --check lib/resource-model.mjs && node --check lib/system-architecture.mjs && node --check scripts/diagnose.mjs && node --check public/app.js && node --check public/workspace-editor.js && bash -n scripts/upgrade-termux.sh",
     "check:all": "npm run check && npm test && npm run backup:fixture",
     "upgrade:termux": "bash scripts/upgrade-termux.sh"
   },

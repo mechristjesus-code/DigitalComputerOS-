@@ -86,6 +86,7 @@ test('health and authenticated capabilities expose the same safe manifest', asyn
   const health = await request('/api/health', { authenticated: false });
   const capabilities = await request('/api/capabilities');
   assert.equal(health.status, 200);
+  assert.equal(health.body.version, '0.7.0');
   assert.equal(capabilities.status, 200);
   assert.deepEqual(health.body.capabilities, capabilities.body.capabilities);
   assert.equal(capabilities.body.mode, 'simulated');
@@ -95,7 +96,7 @@ test('architecture API is authenticated and returns the bounded seven-layer cata
   assert.equal(denied.status, 401);
   const response = await request('/api/architecture');
   assert.equal(response.status, 200);
-  assert.equal(response.body.release, '0.6.0');
+  assert.equal(response.body.release, '0.7.0');
   assert.equal(response.body.mode, 'simulated');
   assert.deepEqual(response.body.layers.map((layer) => layer.id), ['computer', 'operating-system', 'virtual-machine', 'server', 'desktop', 'storage', 'ai']);
   assert.equal(response.body.summary.layerCount, 7);
@@ -103,6 +104,21 @@ test('architecture API is authenticated and returns the bounded seven-layer cata
   assert.ok(response.body.summary.plannedCount > 0);
   assert.equal(JSON.stringify(response.body).includes(token), false);
 });
+test('resource API is authenticated and returns bounded simulated resource accounting', async () => {
+  const denied = await request('/api/resources', { authenticated: false });
+  assert.equal(denied.status, 401);
+  const response = await request('/api/resources');
+  assert.equal(response.status, 200);
+  assert.equal(response.body.schemaVersion, 1);
+  assert.equal(response.body.mode, 'simulated');
+  assert.match(response.body.notice, /not Android or host hardware/);
+  assert.equal(response.body.cpu.virtualCores, 4);
+  assert.equal(response.body.memory.capacityMb, 2048);
+  assert.equal(response.body.storage.capacityBytes, 1024 * 1024 * 1024);
+  assert.equal(response.body.processes.total, response.body.processes.items.length);
+  assert.equal(JSON.stringify(response.body).includes(token), false);
+});
+
 test('service registry API is authenticated and returns bounded dependency metadata', async () => {
   const denied = await request('/api/services', { authenticated: false });
   assert.equal(denied.status, 401);
