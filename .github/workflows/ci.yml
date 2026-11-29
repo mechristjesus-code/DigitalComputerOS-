@@ -35,6 +35,12 @@ jobs:
       - name: Build production container image
         if: matrix.node == 22
         run: docker build --tag dcos-ci:${{ github.sha }} .
+      - name: Validate Docker Compose deployment configuration
+        if: matrix.node == 22
+        run: |
+          printf 'DCOS_ACCESS_TOKEN=%s\\n' "$(node -e \"process.stdout.write(require('node:crypto').randomBytes(48).toString('base64url'))\")" > .env
+          docker compose config --quiet
+          rm -f .env
       - name: Build a clean fixture backup (not phone data)
         run: npm run backup:fixture
       - name: Upload fixture snapshot
