@@ -32,6 +32,9 @@ jobs:
         run: npm run check
       - name: Run simulator regression and integration tests
         run: npm test
+      - name: Build production container image
+        if: matrix.node == 22
+        run: docker build --tag dcos-ci:${{ github.sha }} .
       - name: Build a clean fixture backup (not phone data)
         run: npm run backup:fixture
       - name: Upload fixture snapshot
