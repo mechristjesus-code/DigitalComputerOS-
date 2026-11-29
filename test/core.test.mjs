@@ -37,7 +37,7 @@ test('capability manifest is explicit, bounded, and shared with the snapshot', a
   const snapshot = await core.getSnapshot();
   const manifest = await core.getCapabilities();
   assert.deepEqual(manifest, { mode: 'simulated', capabilities: snapshot.capabilities });
-  assert.deepEqual(manifest.capabilities, ['virtual-files', 'safe-terminal', 'process-simulator', 'backup-export', 'read-only-assistant', 'backup-restore-preview', 'runtime-diagnostics', 'data-only-plugin-registry', 'modular-system-architecture']);
+  assert.deepEqual(manifest.capabilities, ['virtual-files', 'safe-terminal', 'process-simulator', 'backup-export', 'read-only-assistant', 'backup-restore-preview', 'runtime-diagnostics', 'data-only-plugin-registry', 'modular-system-architecture', 'service-registry']);
 });
 test('runtime diagnostics distinguish safe loopback and unsafe public bindings', () => {
   const safe = getRuntimeDiagnostics({ host: '127.0.0.1', port: 3000, nodeVersion: '22.1.0', platform: 'linux' });
