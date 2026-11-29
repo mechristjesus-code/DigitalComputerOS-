@@ -45,5 +45,6 @@ test('control center exposes additional simulator controls without expanding hos
   assert.match(js, /id="load-host-diagnostics"/);
   assert.match(js, /async function loadHostDiagnostics/);
   assert.match(js, /No host shell is available/);
-  assert.doesNotMatch(js, /\/api\/host\/diagnostics.*loadCore/s);
+  const loadCore = js.slice(js.indexOf('async function loadCore'), js.indexOf('async function refreshPage'));
+  assert.doesNotMatch(loadCore, /\/api\/host\/diagnostics/);
 });
