@@ -5,7 +5,7 @@ import { getSystemArchitecture, ARCHITECTURE_RELEASE, ARCHITECTURE_SCHEMA_VERSIO
 test('v0.8 architecture catalog describes all seven requested layers', () => {
   const catalog = getSystemArchitecture();
   assert.equal(ARCHITECTURE_RELEASE, '0.8.0');
-  assert.equal(catalog.release, '0.7.0');
+  assert.equal(catalog.release, '0.8.0');
   assert.equal(catalog.schemaVersion, ARCHITECTURE_SCHEMA_VERSION);
   assert.equal(catalog.mode, 'simulated');
   assert.deepEqual(catalog.layers.map((layer) => layer.id), ['computer', 'operating-system', 'virtual-machine', 'server', 'desktop', 'storage', 'ai']);
