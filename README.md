@@ -1,8 +1,8 @@
 # Digital Computer OS
 
-A local-first digital-computer simulator and web control desk. The repository is the blueprint; the phone or server that runs Node supplies the actual hardware. The CPU/RAM readings and processes are simulated, and the terminal can run only predefined simulator commands. The virtual file manager edits app-owned text files, not arbitrary Android files.
+A portable digital-computer simulator and web control desk for Android Termux and persistent cloud hosting. The Node.js host runs the web service; the repository itself is not a running cloud computer. CPU/RAM/process allocations are simulated, and the terminal runs only predefined simulator commands. The virtual file manager edits app-owned text files, not arbitrary Android or host files.
 
-## Current development target: v0.9.0
+## Current development target: v1.0.0 preview
 
 The v0.5 development branch adds a read-only modular architecture catalog across computer, operating system, virtual machine, server, desktop, storage, and AI layers. It distinguishes implemented simulator features from planned components; it does not claim to provide a physical kernel, real VM, database server, remote access, or autonomous AI agents.
 
@@ -19,7 +19,9 @@ The repository also includes a conservative GitHub developer-workflow baseline: 
 DigitalComputerOS/
 ├── server.mjs                 # HTTP server, API authentication and routes
 ├── package.json               # zero-dependency Node app commands
-├── Dockerfile                 # container packaging (add secure persistent storage before production use)
+├── Dockerfile                 # non-root cloud container with persistent data volume and health check
+├── docker-compose.yml         # self-hosted deployment with named persistent volume
+├── render.yaml                # Render Blueprint; paid single-instance persistent service
 ├── LICENSE
 ├── README.md
 ├── plan.md                    # design and implementation architecture
@@ -117,6 +119,14 @@ AI modules should be status explainers or constrained planners. Give them only m
 Only `help`, `status`, `process list`, `process start ID`, `process stop ID`, and `files list` are accepted by the virtual terminal. The server never invokes a host shell. File paths are confined to a virtual namespace, text files have size/count limits, JSON bodies are bounded, and access tokens/session signatures protect state, process, file, backup and assistant APIs. AI assistance is optional and only works when the host injects a supported server-side credential; no AI key belongs in browser code, Git, or chat.
 
 The included container configuration binds `0.0.0.0` for managed hosting. Private site visibility does not automatically gate `/api/*`. Before public deployment, configure secure persistent token provisioning, TLS, rate limiting, backup persistence and an explicit production security review. Never publish a local device token or runtime data file.
+
+## Persistent cloud deployment
+
+The project now includes a production container, Docker Compose configuration, and a Render Blueprint. The cloud runtime can keep the virtual workspace and verified snapshot history on a persistent data volume across container restarts. Production startup requires a private access token; the Render Blueprint generates one and disables automatic deploys. The cloud service still runs the simulator: its terminal is not a host shell and its CPU/RAM/process values are not physical hardware telemetry.
+
+**Render uses a paid Starter service plus a persistent disk.** Review current provider pricing before creating it. No cloud service is deployed by a GitHub commit. For setup, token handling, backups, and the self-hosted Docker option, read [Cloud deployment and persistent runtime](docs/CLOUD-DEPLOYMENT.md).
+
+For production, set `DCOS_DATA_DIR` to a persistent mounted volume. Both the server's authentication token storage and the virtual computer state/snapshot store use that directory. Local Termux defaults remain under the repository's ignored `data/` folder. The production runtime refuses to start without a provisioned access token of at least 32 bytes.
 
 ## License
 
