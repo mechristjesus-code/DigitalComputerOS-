@@ -95,12 +95,24 @@ test('architecture API is authenticated and returns the bounded seven-layer cata
   assert.equal(denied.status, 401);
   const response = await request('/api/architecture');
   assert.equal(response.status, 200);
-  assert.equal(response.body.release, '0.5.0');
+  assert.equal(response.body.release, '0.6.0');
   assert.equal(response.body.mode, 'simulated');
   assert.deepEqual(response.body.layers.map((layer) => layer.id), ['computer', 'operating-system', 'virtual-machine', 'server', 'desktop', 'storage', 'ai']);
   assert.equal(response.body.summary.layerCount, 7);
   assert.ok(response.body.summary.availableCount > 0);
   assert.ok(response.body.summary.plannedCount > 0);
+  assert.equal(JSON.stringify(response.body).includes(token), false);
+});
+test('service registry API is authenticated and returns bounded dependency metadata', async () => {
+  const denied = await request('/api/services', { authenticated: false });
+  assert.equal(denied.status, 401);
+  const response = await request('/api/services');
+  assert.equal(response.status, 200);
+  assert.equal(response.body.schemaVersion, 1);
+  assert.equal(response.body.mode, 'simulated');
+  assert.equal(response.body.summary.serviceCount, 3);
+  assert.deepEqual(response.body.services.map((service) => service.id), ['web', 'files', 'network']);
+  assert.deepEqual(response.body.services.find((service) => service.id === 'web').dependencies, ['files']);
   assert.equal(JSON.stringify(response.body).includes(token), false);
 });
 test('plugin registry is authenticated, data-only, projected safely, and requires confirmed kernel intents', async () => {
