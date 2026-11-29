@@ -8,6 +8,8 @@
 - [x] Add backup preview before import and digest-bound verified snapshot restore flow.
 - [x] Clearly label simulated hardware, virtual files, read-only service metadata, and integrations that are not yet implemented.
 - [x] Add static UI contract tests and JavaScript syntax validation.
+- [x] Add simulator process restart, virtual file rename, file metadata, and explicit host-diagnostics controls.
+- [ ] Complete GitHub validation for the latest UI controls and verify on the Termux phone.
 - [ ] Run the complete Node.js 22/24/26 GitHub Actions matrix and review the live checks.
 - [ ] Verify the page on the user's Termux Android device with a non-sensitive test workspace.
 
