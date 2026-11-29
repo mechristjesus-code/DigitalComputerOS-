@@ -2,7 +2,9 @@
 
 A local-first digital-computer simulator and web control desk. The repository is the blueprint; the phone or server that runs Node supplies the actual hardware. The CPU/RAM readings and processes are simulated, and the terminal can run only predefined simulator commands. The virtual file manager edits app-owned text files, not arbitrary Android files.
 
-## Current release: v0.3.0
+## Current development target: v0.5.0
+
+The v0.5 development branch adds a read-only modular architecture catalog across computer, operating system, virtual machine, server, desktop, storage, and AI layers. It distinguishes implemented simulator features from planned components; it does not claim to provide a physical kernel, real VM, database server, remote access, or autonomous AI agents.
 
 The control deck includes a responsive virtual file manager, safe allowlisted terminal, simulated process manager, optional read-only status assistant, workspace lock control, backup import/export, process and file filtering, explicit virtual paths for new files, and a versioned `/api/health` endpoint. The baseline `/readme.txt` remains protected. All metrics and files remain simulated or workspace-local, and the server never executes a host shell.
 
@@ -114,3 +116,11 @@ The included container configuration binds `0.0.0.0` for managed hosting. Privat
 ## License
 
 MIT; see `LICENSE`.
+
+## v0.5 modular architecture
+
+The authenticated endpoint `GET /api/architecture` returns a bounded, read-only catalog for seven layers: Computer, Operating System, Virtual Machine, Server, Desktop, Storage, and AI. Every component is marked `available` or `planned`, with an explicit description of what exists in this simulator. The catalog is descriptive metadata only; it does not load modules dynamically, execute plugins, grant host access, create users, expose remote networking, or turn simulated CPU/RAM into hardware telemetry.
+
+### Safe Termux staged upgrade
+
+From the existing checkout, run `npm run upgrade:termux` or `bash scripts/upgrade-termux.sh`. The script requires a clean Git working tree and the `main` branch, creates a local Git bundle and simulator-state backup before fetching, fast-forwards only, and runs `npm run check:all`. If validation fails, it resets tracked code to the previous commit; the backup remains available under `~/.dcos-upgrade-backups/`. It does not delete or replace the private device token or working data directory. Review the script before running it and keep a separate copy of important personal files.
