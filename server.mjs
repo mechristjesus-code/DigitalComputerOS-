@@ -23,7 +23,7 @@ let deviceToken = process.env.DCOS_ACCESS_TOKEN || '';
 const loginAttempts = new Map();
 const LOGIN_WINDOW_MS = 10 * 60 * 1000;
 const LOGIN_MAX_ATTEMPTS = 8;
-const APP_VERSION = '0.9.0';
+const APP_VERSION = '1.0.0-preview.1';
 const STARTED_AT = new Date().toISOString();
 let pluginRegistryState = { status: 'unavailable', plugins: [], error: 'Plugin registry is unavailable.' };
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml' };
