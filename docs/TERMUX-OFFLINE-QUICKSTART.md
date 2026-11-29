@@ -28,7 +28,7 @@ bash scripts/start-termux.sh
 
 The server defaults to `127.0.0.1:3000`, so it is reachable from the browser on this phone only. Leave this Termux session running. In Android's browser, open `http://127.0.0.1:3000`, unlock with the private token shown only by running `cat data/access-token` locally in Termux, and open the Companion page at `http://127.0.0.1:3000/companion.html` for the dashboard.
 
-Stop the foreground server with **Ctrl+C** in the Termux session. Do not change `HOST` to `0.0.0.0` or expose this local service through port forwarding.
+The launcher keeps the server running in the background. Stop it with `bash scripts/stop-termux.sh`. Do not change `HOST` to `0.0.0.0` or expose this local service through port forwarding.
 
 ## Offline limits and privacy
 
