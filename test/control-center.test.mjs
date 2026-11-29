@@ -115,3 +115,8 @@ test('window close and minimize do not stop simulator processes or invoke host p
   assert.match(manager, /action==='restore'/);
   assert.doesNotMatch(js, /state\.openApp/);
 });
+
+test('window manager distinguishes an empty desktop from minimized windows', () => {
+  assert.match(js, /All app windows are minimized\. Restore one from the taskbar/);
+  assert.match(js, /No open windows\. Launch an app from Processes & apps or a desktop shortcut/);
+});
