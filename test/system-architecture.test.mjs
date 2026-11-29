@@ -4,8 +4,8 @@ import { getSystemArchitecture, ARCHITECTURE_RELEASE, ARCHITECTURE_SCHEMA_VERSIO
 
 test('v0.5 architecture catalog describes all seven requested layers', () => {
   const catalog = getSystemArchitecture();
-  assert.equal(ARCHITECTURE_RELEASE, '0.5.0');
-  assert.equal(catalog.release, '0.5.0');
+  assert.equal(ARCHITECTURE_RELEASE, '0.6.0');
+  assert.equal(catalog.release, '0.6.0');
   assert.equal(catalog.schemaVersion, ARCHITECTURE_SCHEMA_VERSION);
   assert.equal(catalog.mode, 'simulated');
   assert.deepEqual(catalog.layers.map((layer) => layer.id), ['computer', 'operating-system', 'virtual-machine', 'server', 'desktop', 'storage', 'ai']);
@@ -16,11 +16,12 @@ test('v0.5 architecture catalog describes all seven requested layers', () => {
 
 test('catalog marks current simulator capabilities and planned work honestly', () => {
   const components = Object.fromEntries(getSystemArchitecture().layers.flatMap((layer) => layer.components.map((component) => [component.id, component])));
-  for (const id of ['cpu','memory','processes','scheduler','kernel','permissions','web-server','api','interface','terminal','files','backups','assistant']) assert.equal(components[id].status, 'available', id);
+  for (const id of ['cpu','memory','processes','scheduler','kernel','permissions','web-server','api','interface','terminal','files','backups','assistant','service-registry']) assert.equal(components[id].status, 'available', id);
   for (const id of ['users','database','remote-access','snapshots','agents','models']) assert.equal(components[id].status, 'planned', id);
   assert.match(components.cpu.implementation, /not physical device telemetry/);
   assert.match(components.terminal.implementation, /never invokes a host shell/);
   assert.match(components['remote-access'].implementation, /not enabled/);
+  assert.match(components['service-registry'].implementation, /not a host daemon manager/);
 });
 
 test('catalog returns detached data so callers cannot mutate its source', () => {

@@ -1,5 +1,13 @@
 # TODO
 
+## v0.6 delivered
+
+- [x] Validated modular service registry with unique IDs, dependency references, cycle detection, and bounded definitions.
+- [x] Authenticated `GET /api/services` endpoint with summary counts.
+- [x] Backward-compatible service array in `GET /api/state`.
+- [x] Service registry capability and architecture catalog integration.
+- [x] Registry validation and boundary regression tests.
+
 ## v0.5 delivered
 
 - [x] Seven-layer read-only architecture catalog with available/planned classifications.
@@ -24,7 +32,7 @@
 
 ## Next product milestones
 
-- [ ] Implement real modular service boundaries behind the v0.5 architecture catalog.
+- [x] Implement a validated service metadata boundary behind the v0.6 architecture catalog.
 - [ ] Add a computer resource/process abstraction while keeping simulator telemetry explicitly labeled.
 - [ ] Design an isolated VM profile and disk/network adapter interface before implementing any hypervisor.
 - [ ] Add a storage adapter and verified snapshot/restore tests without changing existing backup schemas.
