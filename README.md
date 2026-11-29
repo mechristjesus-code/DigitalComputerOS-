@@ -33,7 +33,7 @@ DigitalComputerOS/
 │   ├── computer-core.mjs      # mock processes, simulated telemetry, virtual files/backup
 │   ├── resource-model.mjs     # bounded read-only simulated CPU/memory/storage accounting
 │   ├── host-diagnostics.mjs   # opt-in, privacy-bounded real Node host diagnostics
-│   └── snapshot-store.mjs     # bounded local snapshot history with SHA-256 verification
+│   ├── snapshot-store.mjs     # bounded local snapshot history with SHA-256 verification
 │   └── runtime-diagnostics.mjs # safe Node/host/port portability checks
 ├── public/
 │   ├── index.html             # desktop shell and modules
@@ -50,7 +50,8 @@ DigitalComputerOS/
 │   └── workflows/               # CI, security, Copilot, labeling, release
 ├── test/
 │   ├── core.test.mjs           # isolated Node test suite
-│   └── resource-model.test.mjs # simulated resource accounting tests
+│   ├── resource-model.test.mjs # simulated resource accounting tests
+│   └── snapshot-store.test.mjs # snapshot integrity, retention, and validation tests
 ├── plugins/
 │   └── README.md               # safe plugin and AI module interface guide
 └── scripts/
