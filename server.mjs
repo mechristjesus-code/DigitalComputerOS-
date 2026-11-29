@@ -8,6 +8,7 @@ import { getRuntimeDiagnostics, startupDiagnostics } from './lib/runtime-diagnos
 import { getSystemArchitecture } from './lib/system-architecture.mjs';
 import { getServiceSnapshot } from './lib/service-registry.mjs';
 import { getResourceSnapshot } from './lib/resource-model.mjs';
+import { createSnapshot, listSnapshots, readSnapshot, deleteSnapshot } from './lib/snapshot-store.mjs';
 import { loadPluginRegistry, projectPluginRegistry, findPlugin } from './lib/plugin-registry.mjs';
 import { validateConfirmedPluginRequest } from './lib/plugin-intents.mjs';
 
@@ -16,12 +17,13 @@ const PUBLIC = path.join(ROOT, 'public');
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '127.0.0.1';
 const DATA_DIR = path.join(ROOT, 'data');
+const SNAPSHOT_DIR = path.join(DATA_DIR, 'snapshots');
 const TOKEN_FILE = path.join(DATA_DIR, 'access-token');
 let deviceToken = process.env.DCOS_ACCESS_TOKEN || '';
 const loginAttempts = new Map();
 const LOGIN_WINDOW_MS = 10 * 60 * 1000;
 const LOGIN_MAX_ATTEMPTS = 8;
-const APP_VERSION = '0.7.0';
+const APP_VERSION = '0.8.0';
 const STARTED_AT = new Date().toISOString();
 let pluginRegistryState = { status: 'unavailable', plugins: [], error: 'Plugin registry is unavailable.' };
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml' };
@@ -55,6 +57,10 @@ const routes = new Map([
  ['GET /api/architecture', async () => getSystemArchitecture()],
  ['GET /api/services', async () => { const snapshot = await getSnapshot(); return getServiceSnapshot(snapshot.system.fileCount); }],
  ['GET /api/resources', async () => getResourceSnapshot(await getSnapshot())],
+ ['GET /api/snapshots', async () => ({ snapshots: await listSnapshots(SNAPSHOT_DIR), limit: 20 })],
+ ['POST /api/snapshots', async (req) => { const b = await body(req); const backup = await exportBackup(); const preview = await previewBackup(backup); const created = await createSnapshot({ label: b.label || 'Workspace snapshot', backup }, SNAPSHOT_DIR); return { ...created, preview }; }],
+ ['POST /api/snapshots/restore', async (req) => { const b = await body(req); if (b.confirm !== true) throw Object.assign(new Error('Restore requires explicit confirmation.'), { status: 400 }); const record = await readSnapshot(b.id, SNAPSHOT_DIR); const preview = await previewBackup(record.backup); const restored = await importBackup(record.backup); return { ...restored, snapshotId: record.id, label: record.label, preview }; }],
+ ['DELETE /api/snapshots', async (req) => deleteSnapshot(new URL(req.url, 'http://localhost').searchParams.get('id'), SNAPSHOT_DIR)],
 	 ['GET /api/status', async () => ({ service: 'Digital Computer OS', version: APP_VERSION, mode: 'simulated', pid: process.pid, startedAt: STARTED_AT, ...getRuntimeDiagnostics({ host: HOST, port: PORT }) })],
 	 ['GET /api/diagnostics', async () => getRuntimeDiagnostics({ host: HOST, port: PORT })],
 	 ['GET /api/plugins', async () => {
