@@ -155,8 +155,8 @@ function handleWindowAction(id,action){
  const win=state.windows.find(item=>item.id===id);if(!win)return;
  if(action==='close'){state.windows=state.windows.filter(item=>item.id!==id);if(state.activeWindowId===id)state.activeWindowId=state.windows.filter(item=>!item.minimized).at(-1)?.id||null;}
  else if(action==='minimize'){win.minimized=true;if(state.activeWindowId===id)state.activeWindowId=state.windows.filter(item=>!item.minimized).at(-1)?.id||null;}
- else if(action==='maximize'){win.maximized=!win.maximized;win.minimized=false;state.activeWindowId=id;}
- else if(action==='restore'){win.minimized=false;state.activeWindowId=id;}
+ else if(action==='maximize'){win.maximized=!win.maximized;win.minimized=false;state.activeWindowId=id;win.z=Math.max(1,...state.windows.map(item=>item.z||1))+1;}
+ else if(action==='restore'){win.minimized=false;state.activeWindowId=id;win.z=Math.max(1,...state.windows.map(item=>item.z||1))+1;}
  renderPage();
 }
 async function launchAppWindow(id){
@@ -166,7 +166,7 @@ async function launchAppWindow(id){
   if(proc?.status!=='running')await api('/api/process',{method:'POST',body:JSON.stringify({id,action:'launch'})});
   let win=state.windows.find(item=>item.id===id);
   if(!win){win={id,minimized:false,maximized:false,z:state.windows.reduce((n,item)=>Math.max(n,item.z||1),0)+1};state.windows.push(win);}
-  win.minimized=false;state.activeWindowId=id;
+  win.minimized=false;state.activeWindowId=id;win.z=Math.max(1,...state.windows.map(item=>item.z||1))+1;
   state.recentApps=[id,...state.recentApps.filter(item=>item!==id)].slice(0,5);persistAppPrefs();
   await loadCore();toast('Opened '+APP_CATALOG.find(app=>app.id===id).name+' in simulator');
  }catch(e){toast(e.message);}
