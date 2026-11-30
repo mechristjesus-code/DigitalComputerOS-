@@ -13,5 +13,7 @@ test('companion uses the window speech synthesis API for spoken replies', async 
   assert.match(js, /'speechSynthesis'\s*in\s*window/);
   assert.match(js, /typeof window\.SpeechSynthesisUtterance\s*===\s*'function'/);
   assert.match(js, /window\.speechSynthesis\.cancel\(\)/);
-  assert.match(js, /window\.speechSynthesis\.speak\(new window\.SpeechSynthesisUtterance\(/);
+  assert.match(js, /new window\.SpeechSynthesisUtterance\(pending\.textContent\)/);
+  assert.match(js, /window\.speechSynthesis\.speak\(utterance\)/);
+  assert.match(js, /utterance\.onend\s*=\s*\(\)\s*=>\s*setCompanionState\('idle'\)/);
 });

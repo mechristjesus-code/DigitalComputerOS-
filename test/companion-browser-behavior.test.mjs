@@ -17,11 +17,16 @@ function makeElement() {
   };
 }
 
-function boot({ recognition, startError } = {}) {
+function boot({ recognition, startError, authorized = false } = {}) {
   const elements = new Map();
   const document = {
     querySelector(selector) {
-      if (!elements.has(selector)) elements.set(selector, makeElement());
+      if (!elements.has(selector)) {
+        const element = makeElement();
+        if (selector === '#companion-avatar') element.attributes['data-state'] = 'idle';
+        if (selector === '#avatar-status') element.textContent = 'IDLE · READY';
+        elements.set(selector, element);
+      }
       return elements.get(selector);
     },
     createElement() { return makeElement(); }
@@ -42,12 +47,12 @@ function boot({ recognition, startError } = {}) {
   const window = {
     SpeechRecognition: recognition?.unsupported ? undefined : FakeRecognition,
     webkitSpeechRecognition: undefined,
-    speechSynthesis: { cancel() {}, speak() {} },
+    speechSynthesis: { cancel() {}, speak(utterance) { this.lastUtterance = utterance; } },
     SpeechSynthesisUtterance: function Utterance(text) { this.text = text; }
   };
   const context = {
     document, window, navigator: { language: 'en-US' },
-    sessionStorage: { getItem() { return null; }, removeItem() {} },
+    sessionStorage: { getItem() { return authorized ? 'test-session-token' : null; }, removeItem() {} },
     fetch: async () => ({ ok: true, status: 200, async json() { return { answer: 'ok' }; } }),
     console
   };
@@ -57,9 +62,11 @@ function boot({ recognition, startError } = {}) {
 
 test('unsupported recognition leaves typed conversation available', () => {
   const { elements } = boot({ recognition: { unsupported: true } });
+  assert.equal(elements.get('#companion-avatar').attributes['data-state'], 'idle');
   elements.get('#mic').listeners.click();
   assert.match(elements.get('#voice-status').textContent, /not supported/);
   assert.match(elements.get('#voice-status').textContent, /still type/);
+  assert.equal(elements.get('#companion-avatar').attributes['data-state'], 'error');
 });
 
 test('permission denial is explained and listening state resets after end', () => {
@@ -69,11 +76,13 @@ test('permission denial is explained and listening state resets after end', () =
   mic.listeners.click();
   assert.equal(mic.attributes['aria-pressed'], 'true');
   assert.equal(elements.get('#voice-status').textContent, 'Listening…');
+  assert.equal(elements.get('#companion-avatar').attributes['data-state'], 'listening');
   config.instances[0].onerror({ error: 'not-allowed' });
   assert.match(elements.get('#voice-status').textContent, /permission was denied/);
   config.instances[0].onend();
   assert.equal(mic.attributes['aria-pressed'], 'false');
   assert.equal(elements.get('#voice-status').textContent, 'Voice input ready.');
+  assert.equal(elements.get('#companion-avatar').attributes['data-state'], 'idle');
 });
 
 test('no-speech condition gets a distinct recovery message', () => {
@@ -82,6 +91,7 @@ test('no-speech condition gets a distinct recovery message', () => {
   elements.get('#mic').listeners.click();
   config.instances[0].onerror({ error: 'no-speech' });
   assert.match(elements.get('#voice-status').textContent, /No speech detected/);
+  assert.equal(elements.get('#companion-avatar').attributes['data-state'], 'error');
 });
 
 test('microphone startup exceptions produce a recoverable text fallback', () => {
@@ -95,4 +105,14 @@ test('speech recognition constructor exceptions are caught', () => {
   const { elements } = boot({ recognition: { constructError: true } });
   elements.get('#mic').listeners.click();
   assert.match(elements.get('#voice-status').textContent, /Could not start the microphone/);
+});
+
+test('assistant response moves avatar through speaking and returns to idle', async () => {
+  const { elements, window } = boot({ authorized: true });
+  elements.get('#question').value = 'Explain the system';
+  await elements.get('#chat-form').listeners.submit({ preventDefault() {} });
+  assert.equal(elements.get('#companion-avatar').attributes['data-state'], 'speaking');
+  assert.equal(window.speechSynthesis.lastUtterance.text, 'ok');
+  window.speechSynthesis.lastUtterance.onend();
+  assert.equal(elements.get('#companion-avatar').attributes['data-state'], 'idle');
 });
