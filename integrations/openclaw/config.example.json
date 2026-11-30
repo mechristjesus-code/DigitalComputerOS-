@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "enabled": false,
+  "connectOnStartup": false,
+  "gateway": {
+    "endpoint": "ws://127.0.0.1:18789",
+    "expectedHostMode": "loopback",
+    "healthCheckEnabled": false
+  },
+  "providers": {
+    "enabled": false,
+    "credentialSource": "server-environment-only",
+    "allowlist": []
+  },
+  "agents": {
+    "enabled": false,
+    "defaultRole": "read-only",
+    "maximumConcurrentTasks": 1
+  },
+  "memory": {
+    "enabled": false,
+    "importExistingData": false,
+    "requireOwnerConsent": true
+  },
+  "limits": {
+    "maximumContextBytes": 16000,
+    "requestTimeoutMs": 10000,
+    "maximumOutputBytes": 16000
+  }
+}
