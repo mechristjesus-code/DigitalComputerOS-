@@ -15,7 +15,7 @@ any connection is enabled.
 - Requires a bounded request identifier and a supported version overlap.
 - Intersects peer capabilities with the fixed read-only allowlist:
   `read_context` and `read_task_status`.
-- Rejects unsafe endpoint schemes; plain HTTP is accepted only for loopback.
+- Validates Gateway WebSocket endpoints: `wss://` for remote hosts and `ws://` only for loopback.
 - Rejects endpoint credentials, query strings, and fragments.
 - Reports `authenticated: false`, `executionEnabled: false`, and
   `writesEnabled: false` in every successful negotiation result.
