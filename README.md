@@ -13,6 +13,12 @@ See the [v0.3 upgrade notes](docs/V0.3-UPGRADES.md) for delivered changes and ve
 The v0.4 slices are implemented incrementally but not released: atomic virtual-file rename, metadata, unsaved-edit protection, activity filtering, runtime status, versioned backup migration with restore preview, and portability diagnostics. See [Workspace quality](docs/V0.4-WORKSPACE-QUALITY.md), [v0.4 operations](docs/V0.4-OPERATIONS.md), and the [v0.4 roadmap](docs/V0.4-ROADMAP.md). The [user manual](docs/USER-MANUAL.md), [plugin registry design](docs/V0.4-PLUGIN-REGISTRY-DESIGN.md), [plugin manifest specification](docs/PLUGIN-MANIFEST-SPEC.md), and [v0.4 security audit](docs/V0.4-SECURITY-AUDIT.md) document the next extension slice and its review boundaries.
 The repository also includes a conservative GitHub developer-workflow baseline: a Node.js Codespace, Copilot instructions and setup steps, CodeQL and dependency review, Dependabot, issue forms, path labels, and tag-driven release notes. See [GitHub automation](docs/GITHUB-AUTOMATION.md) and the [GitHub platform integration map](docs/GITHUB-PLATFORM-MAP.md) for the exact enabled, configured, and owner-controlled capabilities. These workflows never read device state or publish tokens.
 
+## v1.1 Recovery Manager and dashboard
+
+The v1.1 Recovery Manager composes a read-only integrity audit, restore preview, and SHA-256 staging manifest. It never writes, restores, deletes, or overwrites files. Use `node scripts/recovery-manager.mjs BACKUP.json CURRENT-STATE.json --root .` to print a report. The Master Control Center's Recovery Review page can inspect that JSON locally without uploading it or performing recovery actions.
+
+See [Recovery Manager](docs/V1.1-RECOVERY-MANAGER.md) and [Recovery Review dashboard](docs/V1.1-RECOVERY-DASHBOARD.md).
+
 ## Repository structure
 
 ```text

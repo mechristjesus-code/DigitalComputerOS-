@@ -1,6 +1,6 @@
 const $ = (s, root=document) => root.querySelector(s);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const state = { page:'overview', files:[], fileQuery:'', fileSort:'path', processQuery:'', processStatus:'all', appQuery:'', appCategory:'all', appFavorites:[], recentApps:[], workspaceLayout:'comfortable', windows:[], activeWindowId:null, selectedFile:null, fileContent:'', fileDirty:false, snapshots:[], snapshotPreview:null, backupPreview:null, cache:{} };
+const state = { page:'overview', files:[], fileQuery:'', fileSort:'path', processQuery:'', processStatus:'all', appQuery:'', appCategory:'all', appFavorites:[], recentApps:[], workspaceLayout:'comfortable', windows:[], activeWindowId:null, selectedFile:null, fileContent:'', fileDirty:false, snapshots:[], snapshotPreview:null, backupPreview:null, recoveryText:'', recoveryReport:null, cache:{} };
 const pageMeta = {
  overview:['Overview','One control surface for your local digital workspace.'],
  computer:['Computer','Inspect simulated resources separately from opt-in host diagnostics.'],
@@ -8,6 +8,7 @@ const pageMeta = {
  files:['File manager','Edit text files inside the app-owned virtual workspace.'],
  terminal:['Safe terminal','Run predefined simulator commands only. No host shell.'],
  storage:['Storage & snapshots','Inspect virtual files, export backups, and manage verified local snapshots.'],
+ recovery:['Recovery review','Inspect a read-only Recovery Manager report without changing local files.'],
  network:['Network','Inspect loopback and runtime diagnostics without changing device networking.'],
  services:['Services','Review the registered service catalog and dependency information.'],
  ai:['AI assistant','Ask read-only questions about the simulated computer.'],
@@ -126,8 +127,24 @@ function renderSecurity(){return '<div class="grid two">'+panel('Active session'
 function renderAutomation(){return panel('Automation capability','<div class="notice">No local automation scheduler API is exposed by this release.</div><p>Workflow scheduling, background jobs, event triggers, run history and task permissions are planned integration work. The GitHub Master Project Monitor is a separate ChatGPT automation and is not controlled from this local app.</p>'+statusTag('PLANNED','warn'));}
 function renderUpdates(){return panel('Safe updates','<p>The repository includes a staged Termux updater that requires a clean working tree, creates a Git bundle and simulator-state backup, fast-forwards only, and runs the full validation gate.</p><pre class="terminal">npm run diagnose\nnpm run check:all\nnpm run upgrade:termux</pre><p>Review the updater before running it. This browser page cannot fetch, install, commit, push, or change GitHub branches.</p>'+statusTag('Manual owner approval required','warn'));}
 function renderSettings(){return panel('Browser & local settings','<div class="list-row"><span>Interface version</span>Control Center v1.0 preview</div><div class="list-row"><span>API origin</span>'+esc(location.origin)+'</div><div class="list-row"><span>Session state</span>'+statusTag(token()?'Unlocked':'Locked',token()?'':'warn')+'</div><div class="actions"><button class="button" id="refresh-all">Refresh all data</button><button class="button danger" data-action="lock">Lock session</button></div><p>Theme and device-level Android settings are not modified by this application.</p>');}
+
+function renderRecovery(){
+ const report=state.recoveryReport;
+ const input='<div class="form-row"><label for="recovery-file">Choose a Recovery Manager JSON report</label><input id="recovery-file" type="file" accept="application/json,.json"></div><label for="recovery-json">Or paste report JSON</label><textarea id="recovery-json" rows="10" spellcheck="false" placeholder="Paste the complete Recovery Manager report JSON here">'+esc(state.recoveryText)+'</textarea><div class="actions"><button class="button primary" id="load-recovery-report">Review report</button><button class="button secondary" id="clear-recovery-report">Clear</button></div><p class="muted">The selected file is read in this browser only. It is not uploaded, saved to the virtual workspace, or sent to an API.</p>';
+ if(!report)return panel('Read-only recovery report viewer',input+'<div class="notice">No report loaded. Generate one with <code>node scripts/recovery-manager.mjs BACKUP.json CURRENT-STATE.json --root .</code>, then open its JSON output here.</div>');
+ const audit=report.audit||{},totals=audit.totals||{},preview=report.preview||{},summary=preview.summary||{},staging=report.staging||{},auth=report.authorization||{};
+ const metric='<div class="grid metrics">'+cardMetric('AUDIT STATUS',audit.status||report.status||'UNKNOWN','Read-only integrity review')+cardMetric('PASS',totals.pass??0,'Integrity checks')+cardMetric('WARN',totals.warn??0,'Integrity checks')+cardMetric('FAIL',totals.fail??0,'Integrity checks')+'</div>';
+ const checks=(audit.checks||[]).map(c=>'<div class="list-row"><span><b>'+esc(c.id)+'</b><br><small class="muted">'+esc(c.detail)+'</small></span>'+statusTag(c.status,c.status==='FAIL'?'danger':c.status==='WARN'?'warn':'')+'</div>').join('')||empty('No audit checks in report.');
+ const changes='<div class="grid three">'+cardMetric('NEW FILES',summary.newFiles??0,'Preview only')+cardMetric('REPLACEMENTS',summary.replacements??0,'Preview only')+cardMetric('UNCHANGED',summary.unchanged??0,'Preview only')+'</div>';
+ const groups=preview.changes||{};
+ const paths=(label,items)=>'<h3>'+esc(label)+' ('+(items||[]).length+')</h3><ul class="muted">'+(items||[]).map(p=>'<li><code>'+esc(p)+'</code></li>').join('')+'</ul>';
+ const entries=(staging.entries||[]).map(e=>'<div class="list-row"><span><b>'+esc(e.virtualPath)+'</b><br><small class="muted">'+esc(e.bytes)+' bytes · SHA-256 '+esc(e.sha256)+'</small></span>'+statusTag(e.action)+'</div>').join('')||empty('No staging entries.');
+ const guard='<div class="notice"><b>Authorization boundary:</b> owner approval required: '+String(auth.ownerApprovalRequired!==false)+'. Staging allowed: '+String(auth.stagingAllowed===true)+'. Restore allowed: '+String(auth.restoreAllowed===true)+'. Live-state mutation allowed: '+String(auth.liveStateMutationAllowed===true)+'. This viewer cannot stage or restore files.</div>';
+ return panel('Read-only recovery report',input)+metric+guard+panel('Integrity checks',checks)+panel('Restore preview · no changes performed',changes+paths('New files',groups.newFiles)+paths('Replacements',groups.replacements)+paths('Unchanged files',groups.unchanged)+paths('Files not in backup',groups.filesNotInBackup))+panel('Recovery staging manifest · plan only','<div class="list-row"><span>Mode</span>'+esc(staging.mode||'unknown')+'</div><div class="list-row"><span>Files / bytes</span>'+esc(staging.source?.fileCount??0)+' / '+esc(staging.source?.totalBytes??0)+'</div>'+entries+'<p class="muted">Manifest digests are review data. No files were copied or overwritten.</p>');
+}
+
 function renderPage(){
- const render={overview:renderOverview,computer:renderComputer,processes:renderProcesses,files:renderFiles,terminal:renderTerminal,storage:renderStorage,network:renderNetwork,services:renderServices,ai:renderAI,architecture:renderArchitecture,security:renderSecurity,automation:renderAutomation,updates:renderUpdates,settings:renderSettings};
+ const render={overview:renderOverview,computer:renderComputer,processes:renderProcesses,files:renderFiles,terminal:renderTerminal,storage:renderStorage,recovery:renderRecovery,network:renderNetwork,services:renderServices,ai:renderAI,architecture:renderArchitecture,security:renderSecurity,automation:renderAutomation,updates:renderUpdates,settings:renderSettings};
  $('#page-content').innerHTML=render[state.page]()+renderWindowManager();
 }
 async function loadDiagnostics(){try{state.cache.diagnostics=await api('/api/diagnostics');}catch(e){state.cache.diagnostics={error:e.message};}}
@@ -208,6 +225,8 @@ document.addEventListener('click',event=>{
  if(event.target.id==='delete-file')deleteFile();
  if(event.target.id==='rename-file')renameFile();
  if(event.target.id==='load-host-diagnostics')loadHostDiagnostics();
+ if(event.target.id==='load-recovery-report'){try{const report=JSON.parse($('#recovery-json').value);if(!report||report.managerVersion!==1||!report.audit||!report.preview||!report.staging||!report.authorization)throw new Error('Expected a complete Recovery Manager v1 report.');state.recoveryText=$('#recovery-json').value;state.recoveryReport=report;renderPage();toast('Read-only report loaded locally');}catch(e){toast('Recovery report not loaded: '+e.message);}}
+ if(event.target.id==='clear-recovery-report'){state.recoveryText='';state.recoveryReport=null;renderPage();}
  if(event.target.id==='create-snapshot')createSnapshot();
  if(event.target.id==='refresh-snapshots')refreshPage();
  if(event.target.id==='export-backup')exportBackup();
@@ -222,6 +241,7 @@ document.addEventListener('input',event=>{
 document.addEventListener('change',event=>{
  if(event.target.id==='file-content')state.fileDirty=true;
  if(event.target.id==='backup-file'&&event.target.files?.[0])importBackupPreview(event.target.files[0]);
+ if(event.target.id==='recovery-file'&&event.target.files?.[0])event.target.files[0].text().then(value=>{state.recoveryText=value;state.recoveryReport=null;renderPage();}).catch(e=>toast('Unable to read report: '+e.message));
  if(event.target.id==='file-sort'){state.fileSort=event.target.value;$('#file-list-items').innerHTML=fileRows();}
  if(event.target.id==='process-status'){state.processStatus=event.target.value;$('#process-rows').innerHTML=processRows();}
  if(event.target.id==='app-category'){state.appCategory=event.target.value;const grid=$('.app-grid');if(grid)grid.innerHTML=appCards();}
