@@ -3,7 +3,7 @@ const MAX_CONTEXT_BYTES = 16_000;
 
 function boundedText(value, max = 120) {
   if (typeof value !== 'string') return '';
-  return value.replace(/[\\u0000-\\u001f\\u007f]/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, max);
+  return value.replace(/[\x00-\x1f\x7f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 }
 
 function boundedNumber(value, max = 2_147_483_647) {
