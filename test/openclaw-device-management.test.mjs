@@ -23,9 +23,9 @@ test('request-supplied owner identity cannot override resolver identity', async 
   const handlers = setup(async () => owner);
   const result = await handlers.enroll({ body: { ownerId: 'attacker', role: 'owner' } }, { deviceId, approved: true, ownerId: 'attacker' });
   assert.equal(result.status, 201);
-  assert.equal(result.body.device.ownerId, 'local-owner');
-  resolved = result.body.device.ownerId;
-  assert.equal(resolved, 'local-owner');
+  assert.equal(Object.hasOwn(result.body.device, 'ownerId'), false);
+  resolved = result.body.device.deviceId;
+  assert.equal(resolved, deviceId);
 });
 
 test('enrollment requires explicit approval and returns non-authorizing state', async () => {
