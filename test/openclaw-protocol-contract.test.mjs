@@ -47,9 +47,9 @@ test('fails closed when no protocol version overlaps', () => {
 });
 
 test('validates endpoint schemes and rejects embedded credentials or query data', () => {
-  assert.equal(validateGatewayEndpoint('http://127.0.0.1:18789').valid, true);
-  assert.equal(validateGatewayEndpoint('https://gateway.example.test/openclaw').valid, true);
-  assert.equal(validateGatewayEndpoint('http://gateway.example.test').reasonCode, 'endpoint_scheme_not_allowed');
-  assert.equal(validateGatewayEndpoint('https://user:pass@gateway.example.test').reasonCode, 'endpoint_contains_forbidden_parts');
-  assert.equal(validateGatewayEndpoint('https://gateway.example.test?token=secret').reasonCode, 'endpoint_contains_forbidden_parts');
+  assert.equal(validateGatewayEndpoint('ws://127.0.0.1:18789').valid, true);
+  assert.equal(validateGatewayEndpoint('wss://gateway.example.test/openclaw').valid, true);
+  assert.equal(validateGatewayEndpoint('ws://gateway.example.test').reasonCode, 'endpoint_scheme_not_allowed');
+  assert.equal(validateGatewayEndpoint('wss://user:pass@gateway.example.test').reasonCode, 'endpoint_contains_forbidden_parts');
+  assert.equal(validateGatewayEndpoint('wss://gateway.example.test?token=secret').reasonCode, 'endpoint_contains_forbidden_parts');
 });
