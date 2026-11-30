@@ -1,13 +1,17 @@
 import { GatewayHealthMonitor } from './health-monitor.mjs';
+import { validateGatewayEndpoint } from './protocol-contract.mjs';
 import { runBoundedGatewayProbe } from './probe-runner.mjs';
+
+function configuredTimeout(value) {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return 3_000;
+  return Math.max(100, Math.min(10_000, Math.floor(parsed)));
+}
 
 /**
  * Create the authenticated server route handler for read-only Gateway health.
- *
- * The application server's existing /api authentication middleware protects
- * this route. Integration remains disabled unless explicitly enabled in the
- * server environment. No transport is installed here: when enabled, the
- * bounded runner fails closed until a reviewed transport is injected.
+ * The existing /api authentication middleware protects this route.
+ * No transport is installed here; a reviewed transport must be injected.
  */
 export function createOpenClawHealthHandler({
   env = process.env,
@@ -19,13 +23,21 @@ export function createOpenClawHealthHandler({
 
   const monitor = new GatewayHealthMonitor({
     clock,
-    runProbe: (options) => probeRunner({
-      ...options,
-      endpoint: typeof env.DCOS_OPENCLAW_GATEWAY_URL === 'string'
-        ? env.DCOS_OPENCLAW_GATEWAY_URL
-        : '',
-      timeoutMs: Number(env.DCOS_OPENCLAW_HEALTH_TIMEOUT_MS || 3_000)
-    })
+    runProbe: async (options) => {
+      const endpoint = validateGatewayEndpoint(env.DCOS_OPENCLAW_GATEWAY_URL);
+      if (!endpoint.valid) {
+        return {
+          status: 'unreachable',
+          authenticated: false,
+          reasonCode: endpoint.reasonCode
+        };
+      }
+      return probeRunner({
+        ...options,
+        endpoint: endpoint.normalizedEndpoint,
+        timeoutMs: configuredTimeout(env.DCOS_OPENCLAW_HEALTH_TIMEOUT_MS)
+      });
+    }
   });
 
   return async function openClawHealthRoute() {
