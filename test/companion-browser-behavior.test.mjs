@@ -63,14 +63,25 @@ test('unsupported recognition leaves typed conversation available', () => {
 });
 
 test('permission denial is explained and listening state resets after end', () => {
-  const { elements } = boot({ recognition: {} });
+  const config = { instances: [] };
+  const { elements } = boot({ recognition: config });
   const mic = elements.get('#mic');
   mic.listeners.click();
   assert.equal(mic.attributes['aria-pressed'], 'true');
-  const instance = undefined;
-  // The constructor instance is captured by the fake recognition harness below.
   assert.equal(elements.get('#voice-status').textContent, 'Listening…');
-  assert.equal(instance, undefined);
+  config.instances[0].onerror({ error: 'not-allowed' });
+  assert.match(elements.get('#voice-status').textContent, /permission was denied/);
+  config.instances[0].onend();
+  assert.equal(mic.attributes['aria-pressed'], 'false');
+  assert.equal(elements.get('#voice-status').textContent, 'Voice input ready.');
+});
+
+test('no-speech condition gets a distinct recovery message', () => {
+  const config = { instances: [] };
+  const { elements } = boot({ recognition: config });
+  elements.get('#mic').listeners.click();
+  config.instances[0].onerror({ error: 'no-speech' });
+  assert.match(elements.get('#voice-status').textContent, /No speech detected/);
 });
 
 test('microphone startup exceptions produce a recoverable text fallback', () => {
