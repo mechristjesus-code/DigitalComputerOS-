@@ -116,12 +116,57 @@ async function refresh() {
     renderPluginPanel(plugins);
   } catch (error) { if (!$('#access-gate').hidden) unlock(); else toast(error.message); } finally { refreshInFlight = false; }
 }
+async function renderDevices() {
+  const list = $('#device-list');
+  if (!list) return;
+  $('#device-management-status').textContent = 'Loading trusted device inventory…';
+  try {
+    const data = await api('/api/openclaw/devices');
+    list.replaceChildren();
+    for (const device of data.devices) {
+      const row = document.createElement('div');
+      row.className = 'process-row';
+      const label = document.createElement('div');
+      label.className = 'process-ident';
+      const name = document.createElement('span');
+      name.className = 'proc-name';
+      const title = document.createElement('b');
+      title.textContent = device.deviceId;
+      const meta = document.createElement('small');
+      meta.textContent = `Approved ${new Date(device.approvedAt).toLocaleString()} · Last seen ${device.lastSeenAt === null ? 'Never' : new Date(device.lastSeenAt).toLocaleString()}`;
+      name.append(title, meta); label.append(name);
+      const state = document.createElement('span');
+      state.className = `proc-status ${device.revokedAt === null ? '' : 'stopped'}`;
+      state.textContent = device.revokedAt === null ? 'TRUSTED' : 'REVOKED';
+      row.append(label, state);
+      if (device.revokedAt === null) {
+        const revoke = document.createElement('button');
+        revoke.className = 'proc-action danger-action';
+        revoke.textContent = 'REVOKE';
+        revoke.addEventListener('click', async () => {
+          if (!confirm(`Revoke trust for ${device.deviceId}? This cannot be undone.`)) return;
+          try {
+            await api('/api/openclaw/devices/revoke', { method: 'POST', body: JSON.stringify({ deviceId: device.deviceId, confirmRevoke: true }) });
+            await renderDevices(); toast('Device trust revoked');
+          } catch (error) { toast(error.message); }
+        });
+        row.append(revoke);
+      }
+      list.append(row);
+    }
+    if (!data.devices.length) list.textContent = 'No trusted devices enrolled.';
+    $('#device-management-status').textContent = `${data.devices.length} registered device(s). Trusted status is not authentication or execution permission.`;
+  } catch (error) {
+    list.textContent = '';
+    $('#device-management-status').textContent = error.message;
+  }
+}
 function showDialog(title, text) { $('#dialog-title').textContent = title; $('#dialog-body').textContent = text; $('#app-dialog').showModal(); }
 async function runTerminal(command) { if (!command.trim()) return; const output = $('#terminal-output'); if (command.trim() === 'clear') { output.innerHTML = 'DC/OS SAFE CONSOLE · type <b>help</b><br>────────────────────────────────'; return; } output.innerHTML += `<br><span class="terminal-prompt">dcos $ ${esc(command)}</span><br>`; try { const result = await api('/api/terminal', { method: 'POST', body: JSON.stringify({ command }) }); output.innerHTML += esc(result.output).replace(/\n/g, '<br>'); await refresh(); } catch (error) { output.innerHTML += `<span class="terminal-error">${esc(error.message)}</span>`; } output.scrollTop = output.scrollHeight; }
 async function askAssistant(question) { const output = $('#assistant-output'); output.innerHTML += `<div class="assistant-question">${esc(question)}</div><div class="assistant-answer">Thinking about the simulated status…</div>`; output.scrollTop = output.scrollHeight; try { const result = await api('/api/assistant', { method: 'POST', body: JSON.stringify({ question }) }); $('.assistant-answer:last-child', output).textContent = result.answer; } catch (error) { $('.assistant-answer:last-child', output).textContent = error.message; $('.assistant-answer:last-child', output).classList.add('assistant-error'); } }
 
-$('#access-form').addEventListener('submit', async (event) => { event.preventDefault(); const token = $('#access-token').value; try { const response = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }) }); const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Unlock failed.'); sessionStorage.setItem('dc_access_token', data.sessionToken); $('#access-token').value = ''; $('#access-gate').hidden = true; document.querySelectorAll('.locked-content').forEach((el) => el.classList.remove('locked-content')); await refresh(); await renderFiles(); } catch (e) { toast(e.message); } });
-function showView(view) { document.querySelectorAll('.nav-link').forEach((a) => a.classList.toggle('active', a.dataset.view === view)); const targets = { files: $('.file-manager-panel'), terminal: $('.terminal-panel'), processes: $('.processes-panel'), overview: $('.page-heading'), assistant: $('#assistant-panel') }; const target = targets[view] || targets.overview; target?.scrollIntoView({ behavior: 'smooth', block: 'center' }); if (view === 'files') $('#file-editor').focus({ preventScroll: true }); if (view === 'terminal') $('#terminal-command').focus({ preventScroll: true }); if (view === 'assistant') $('#assistant-question').focus({ preventScroll: true }); }
+$('#access-form').addEventListener('submit', async (event) => { event.preventDefault(); const token = $('#access-token').value; try { const response = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }) }); const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Unlock failed.'); sessionStorage.setItem('dc_access_token', data.sessionToken); $('#access-token').value = ''; $('#access-gate').hidden = true; document.querySelectorAll('.locked-content').forEach((el) => el.classList.remove('locked-content')); await refresh(); await renderFiles(); await renderDevices(); } catch (e) { toast(e.message); } });
+function showView(view) { document.querySelectorAll('.nav-link').forEach((a) => a.classList.toggle('active', a.dataset.view === view)); const targets = { devices: $('#device-management-panel'), files: $('.file-manager-panel'), terminal: $('.terminal-panel'), processes: $('.processes-panel'), overview: $('.page-heading'), assistant: $('#assistant-panel') }; const target = targets[view] || targets.overview; target?.scrollIntoView({ behavior: 'smooth', block: 'center' }); if (view === 'files') $('#file-editor').focus({ preventScroll: true }); if (view === 'terminal') $('#terminal-command').focus({ preventScroll: true }); if (view === 'assistant') $('#assistant-question').focus({ preventScroll: true }); if (view === 'devices') renderDevices(); }
 
 document.addEventListener('click', async (event) => { const nav = event.target.closest('[data-view]'); if (nav) { event.preventDefault(); showView(nav.dataset.view); return; } if (event.target.closest('.notice-close')) { $('.notice').remove(); return; } if (event.target.closest('[data-action="help"]')) { showDialog('About this simulator', 'Digital Computer OS simulates computer concepts. CPU, memory, processes, network, and virtual files are not real hardware or your Android filesystem. The virtual terminal cannot execute host commands.'); return; } const proc = event.target.closest('[data-process-action], [data-action="launch"]'); if (proc) { try { await api('/api/process', { method: 'POST', body: JSON.stringify({ id: proc.dataset.id, action: proc.dataset.processAction || 'launch' }) }); await refresh(); } catch (e) { toast(e.message); } } });
 $('#terminal-form').addEventListener('submit', async (event) => { event.preventDefault(); const input = $('#terminal-command'); const command = input.value; input.value = ''; await runTerminal(command); });
@@ -194,6 +239,8 @@ $('#backup-import').addEventListener('change', async (event) => {
 });
 $('#assistant-form').addEventListener('submit', async (event) => { event.preventDefault(); const input = $('#assistant-question'); const question = input.value.trim(); if (!question) return; input.value = ''; await askAssistant(question); });
 $('#logout-button').addEventListener('click', lockWorkspace);
+$('#device-refresh')?.addEventListener('click', renderDevices);
+$('#device-enroll-form')?.addEventListener('submit', async (event) => { event.preventDefault(); const input = $('#device-id-input'); const deviceId = input.value.trim(); if (!/^[A-Za-z0-9_-]{8,96}$/.test(deviceId)) { toast('Enter a valid device ID.'); return; } if (!confirm(`Approve and register device ${deviceId}?`)) return; try { await api('/api/openclaw/devices/enroll', { method: 'POST', body: JSON.stringify({ deviceId, approved: true }) }); input.value = ''; await renderDevices(); toast('Device registered as trusted'); } catch (error) { toast(error.message); } });
 $('#file-filter').addEventListener('input', drawFileTree);
 $('#process-filter').addEventListener('input', refresh);
 $('#editor-path').addEventListener('input', () => { editor = { ...editor, path: $('#editor-path').value }; updateEditorControls(); });
@@ -201,5 +248,5 @@ $('#file-editor').addEventListener('input', () => { editor = { ...editor, conten
 window.addEventListener('beforeunload', (event) => { if (isDirty(editor) || workspaceBusy) { event.preventDefault(); event.returnValue = ''; } });
 document.addEventListener('keydown', (event) => { if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); showView('terminal'); } if (event.key === 'Escape' && $('#app-dialog').open) $('#app-dialog').close(); });
 updateEditorControls();
-if (sessionStorage.getItem('dc_access_token')) { refresh(); renderFiles(); } else unlock();
+if (sessionStorage.getItem('dc_access_token')) { refresh(); renderFiles(); renderDevices(); } else unlock();
 setInterval(refresh, 5000);
