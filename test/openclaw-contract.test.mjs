@@ -40,7 +40,7 @@ test('projects only minimized fields from read-only simulated context', () => {
   assert.equal(result.boundaries.credentialsIncluded, false);
   assert.equal(result.system.cpuPercent, 25);
   assert.equal(result.services.services[0].name, 'API');
-  assert.doesNotMatch(serialized, /do-not-copy|private|credentials|token/);
+  assert.doesNotMatch(serialized, /do-not-copy|private|token|secret/);
 });
 
 test('rejects live, writable, or unmarked context', () => {
