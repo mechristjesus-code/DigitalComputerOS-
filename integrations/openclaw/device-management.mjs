@@ -1,5 +1,7 @@
 const DEVICE_ID_PATTERN = /^[A-Za-z0-9_-]{8,96}$/;
 
+function publicDevice(device) { const { ownerId, ...safe } = device || {}; return safe; }
+
 function failure(status, reasonCode) {
   return { status, body: { ok: false, reasonCode, authenticated: false, executionAuthorized: false } };
 }
@@ -38,7 +40,7 @@ export function createDeviceManagementHandlers({ registry, resolveOwner } = {}) 
       if (!owner) return failure(403, 'owner_authorization_required');
       const result = registry.list({ owner });
       if (!result.ok) return failure(503, result.reasonCode || 'device_list_unavailable');
-      return { status: 200, body: { ok: true, devices: result.devices,
+      return { status: 200, body: { ok: true, devices: result.devices.map(publicDevice),
         authenticated: false, executionAuthorized: false } };
     },
 
@@ -51,7 +53,7 @@ export function createDeviceManagementHandlers({ registry, resolveOwner } = {}) 
       }
       const result = registry.enroll({ owner, deviceId: payload.deviceId, approved: true });
       if (!result.ok) return failure(409, result.reasonCode || 'device_enrollment_rejected');
-      return { status: 201, body: { ok: true, device: result.device,
+      return { status: 201, body: { ok: true, device: publicDevice(result.device),
         authenticated: false, executionAuthorized: false } };
     },
 
