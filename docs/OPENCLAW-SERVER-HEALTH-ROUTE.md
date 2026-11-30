@@ -12,8 +12,8 @@ DCOS_OPENCLAW_ENABLED=true
 
 Optional environment settings:
 
-- `DCOS_OPENCLAW_GATEWAY_URL`: Gateway WebSocket URL. The shared endpoint validator allows plain `ws://` only for loopback and requires `wss://` for remote hosts.
-- `DCOS_OPENCLAW_HEALTH_TIMEOUT_MS`: requested timeout, bounded by the probe runner to 100 ms–10 seconds.
+- `DCOS_OPENCLAW_GATEWAY_URL`: Gateway WebSocket URL. The shared endpoint validator allows `ws://` only for loopback and requires `wss://` for remote hosts. Invalid endpoints are rejected before the probe runner is called.
+- `DCOS_OPENCLAW_HEALTH_TIMEOUT_MS`: requested timeout, normalized to a default of 3 seconds when invalid and clamped to 100 ms–10 seconds.
 
 The health route requires a valid DCOS session exactly like other private `/api/*` routes. It does not expose the endpoint URL, credentials, exception text, or raw Gateway payload.
 
