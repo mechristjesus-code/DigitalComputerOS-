@@ -57,9 +57,11 @@ function boot({ recognition, startError } = {}) {
 
 test('unsupported recognition leaves typed conversation available', () => {
   const { elements } = boot({ recognition: { unsupported: true } });
+  assert.equal(elements.get('#companion-avatar').attributes['data-state'], 'idle');
   elements.get('#mic').listeners.click();
   assert.match(elements.get('#voice-status').textContent, /not supported/);
   assert.match(elements.get('#voice-status').textContent, /still type/);
+  assert.equal(elements.get('#companion-avatar').attributes['data-state'], 'error');
 });
 
 test('permission denial is explained and listening state resets after end', () => {
@@ -69,11 +71,13 @@ test('permission denial is explained and listening state resets after end', () =
   mic.listeners.click();
   assert.equal(mic.attributes['aria-pressed'], 'true');
   assert.equal(elements.get('#voice-status').textContent, 'Listening…');
+  assert.equal(elements.get('#companion-avatar').attributes['data-state'], 'listening');
   config.instances[0].onerror({ error: 'not-allowed' });
   assert.match(elements.get('#voice-status').textContent, /permission was denied/);
   config.instances[0].onend();
   assert.equal(mic.attributes['aria-pressed'], 'false');
   assert.equal(elements.get('#voice-status').textContent, 'Voice input ready.');
+  assert.equal(elements.get('#companion-avatar').attributes['data-state'], 'idle');
 });
 
 test('no-speech condition gets a distinct recovery message', () => {
@@ -82,6 +86,7 @@ test('no-speech condition gets a distinct recovery message', () => {
   elements.get('#mic').listeners.click();
   config.instances[0].onerror({ error: 'no-speech' });
   assert.match(elements.get('#voice-status').textContent, /No speech detected/);
+  assert.equal(elements.get('#companion-avatar').attributes['data-state'], 'error');
 });
 
 test('microphone startup exceptions produce a recoverable text fallback', () => {
