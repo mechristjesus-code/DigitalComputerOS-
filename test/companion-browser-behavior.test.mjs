@@ -1,0 +1,98 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import vm from 'node:vm';
+
+const source = await readFile(new URL('../public/companion.js', import.meta.url), 'utf8');
+
+function makeElement() {
+  return {
+    textContent: '', value: '', checked: true, scrollTop: 0, scrollHeight: 0,
+    attributes: {}, listeners: {}, children: [],
+    addEventListener(name, callback) { this.listeners[name] = callback; },
+    setAttribute(name, value) { this.attributes[name] = value; },
+    append(child) { this.children.push(child); },
+    replaceChildren() { this.children = []; },
+    focus() {}
+  };
+}
+
+function boot({ recognition, startError } = {}) {
+  const elements = new Map();
+  const document = {
+    querySelector(selector) {
+      if (!elements.has(selector)) elements.set(selector, makeElement());
+      return elements.get(selector);
+    },
+    createElement() { return makeElement(); }
+  };
+  class FakeRecognition {
+    constructor() {
+      if (recognition?.constructError) throw new Error('constructor failed');
+      this.lang = '';
+      this.interimResults = false;
+      this.start = () => {
+        if (startError) throw new Error('start failed');
+        recognition?.onStart?.(this);
+      };
+      this.stop = () => { this.onend?.(); };
+      recognition?.instances?.push(this);
+    }
+  }
+  const window = {
+    SpeechRecognition: recognition?.unsupported ? undefined : FakeRecognition,
+    webkitSpeechRecognition: undefined,
+    speechSynthesis: { cancel() {}, speak() {} },
+    SpeechSynthesisUtterance: function Utterance(text) { this.text = text; }
+  };
+  const context = {
+    document, window, navigator: { language: 'en-US' },
+    sessionStorage: { getItem() { return null; }, removeItem() {} },
+    fetch: async () => ({ ok: true, status: 200, async json() { return { answer: 'ok' }; } }),
+    console
+  };
+  vm.runInNewContext(source, context, { filename: 'companion.js' });
+  return { elements, window };
+}
+
+test('unsupported recognition leaves typed conversation available', () => {
+  const { elements } = boot({ recognition: { unsupported: true } });
+  elements.get('#mic').listeners.click();
+  assert.match(elements.get('#voice-status').textContent, /not supported/);
+  assert.match(elements.get('#voice-status').textContent, /still type/);
+});
+
+test('permission denial is explained and listening state resets after end', () => {
+  const config = { instances: [] };
+  const { elements } = boot({ recognition: config });
+  const mic = elements.get('#mic');
+  mic.listeners.click();
+  assert.equal(mic.attributes['aria-pressed'], 'true');
+  assert.equal(elements.get('#voice-status').textContent, 'Listening…');
+  config.instances[0].onerror({ error: 'not-allowed' });
+  assert.match(elements.get('#voice-status').textContent, /permission was denied/);
+  config.instances[0].onend();
+  assert.equal(mic.attributes['aria-pressed'], 'false');
+  assert.equal(elements.get('#voice-status').textContent, 'Voice input ready.');
+});
+
+test('no-speech condition gets a distinct recovery message', () => {
+  const config = { instances: [] };
+  const { elements } = boot({ recognition: config });
+  elements.get('#mic').listeners.click();
+  config.instances[0].onerror({ error: 'no-speech' });
+  assert.match(elements.get('#voice-status').textContent, /No speech detected/);
+});
+
+test('microphone startup exceptions produce a recoverable text fallback', () => {
+  const { elements } = boot({ recognition: {}, startError: true });
+  elements.get('#mic').listeners.click();
+  assert.match(elements.get('#voice-status').textContent, /Could not start the microphone/);
+  assert.equal(elements.get('#mic').attributes['aria-pressed'], 'false');
+});
+
+test('speech recognition constructor exceptions are caught', () => {
+  const { elements } = boot({ recognition: { constructError: true } });
+  elements.get('#mic').listeners.click();
+  assert.match(elements.get('#voice-status').textContent, /Could not start the microphone/);
+});
