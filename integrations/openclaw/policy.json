@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "ownerControlled": true,
+  "defaultPermission": "deny",
+  "agentActivation": "owner_approval_required",
+  "permissions": {
+    "read_minimized_simulated_context": "allow",
+    "read_virtual_file_locations": "deny",
+    "read_file_contents": "deny",
+    "read_host_diagnostics": "deny",
+    "read_environment": "deny",
+    "read_credentials": "deny",
+    "modify_project_files": "approval_required",
+    "delete_project_files": "approval_required",
+    "execute_shell": "deny",
+    "install_packages": "approval_required",
+    "git_commit": "approval_required",
+    "github_push": "approval_required",
+    "publish_external_content": "approval_required",
+    "send_messages_or_email": "approval_required",
+    "external_network_actions": "approval_required"
+  },
+  "selfEscalation": false,
+  "agentMayApproveOwnActions": false,
+  "policyChangesRequireOwner": true,
+  "approvalRequirements": {
+    "freshPerAction": true,
+    "singleUse": true,
+    "bindToExactPayload": true,
+    "expiryRequired": true,
+    "recheckAtExecution": true
+  }
+}
