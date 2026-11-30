@@ -26,6 +26,9 @@ function boot({ recognition, startError, authorized = false } = {}) {
         const element = makeElement();
         if (selector === '#companion-avatar') element.attributes['data-state'] = 'idle';
         if (selector === '#avatar-status') element.textContent = 'IDLE · READY';
+        if (selector === '#context-notice') element.textContent = 'Not refreshed yet. Host diagnostics are requested only when you press their button.';
+        if (selector === '#simulated-context') element.textContent = 'Not loaded.';
+        if (selector === '#host-context') element.textContent = 'Not requested.';
         elements.set(selector, element);
       }
       return elements.get(selector);
