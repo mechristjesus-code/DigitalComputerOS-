@@ -61,8 +61,12 @@ test('requires a non-mutating preview and enforces aggregate size', () => {
     backup({ '/a': 'x' }),
     { ...preview({ newFiles: ['/a'] }), restoreAllowed: true },
   ), /valid non-mutating/);
+  const files = Object.fromEntries(Array.from({ length: 66 }, (_, index) => [
+    `/file-${index}.txt`,
+    'x'.repeat(32_000),
+  ]));
   assert.throws(() => buildRecoveryStagingManifest(
-    backup({ '/a': 'x'.repeat(21_000), '/b': 'y'.repeat(21_000), '/c': 'z'.repeat(21_000) }),
-    preview({ newFiles: ['/a', '/b', '/c'] }),
+    backup(files),
+    preview({ newFiles: Object.keys(files) }),
   ), /total staging size/);
 });
