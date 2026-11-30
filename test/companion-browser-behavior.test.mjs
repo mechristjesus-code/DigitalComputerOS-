@@ -21,7 +21,12 @@ function boot({ recognition, startError, authorized = false } = {}) {
   const elements = new Map();
   const document = {
     querySelector(selector) {
-      if (!elements.has(selector)) elements.set(selector, makeElement());
+      if (!elements.has(selector)) {
+        const element = makeElement();
+        if (selector === '#companion-avatar') element.attributes['data-state'] = 'idle';
+        if (selector === '#avatar-status') element.textContent = 'IDLE · READY';
+        elements.set(selector, element);
+      }
       return elements.get(selector);
     },
     createElement() { return makeElement(); }
