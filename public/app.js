@@ -156,6 +156,17 @@ async function renderDevices() {
     }
     if (!data.devices.length) list.textContent = 'No trusted devices enrolled.';
     $('#device-management-status').textContent = `${data.devices.length} registered device(s). Trusted status is not authentication or execution permission.`;
+    const audit = await api('/api/openclaw/devices/audit');
+    const auditRoot = $('#device-audit-list');
+    auditRoot.replaceChildren();
+    for (const event of audit.events) {
+      const row = document.createElement('div'); row.className = 'activity-row';
+      const time = document.createElement('span'); time.className = 'activity-time'; time.textContent = new Date(event.occurredAt).toLocaleString();
+      const marker = document.createElement('i'); marker.className = 'activity-line';
+      const label = document.createElement('span'); label.className = 'activity-text'; label.textContent = `${event.eventType}${event.deviceId ? ' · ' + event.deviceId : ''}`;
+      row.append(time, marker, label); auditRoot.append(row);
+    }
+    if (!audit.events.length) auditRoot.textContent = 'No audit events recorded yet.';
   } catch (error) {
     list.textContent = '';
     $('#device-management-status').textContent = error.message;
