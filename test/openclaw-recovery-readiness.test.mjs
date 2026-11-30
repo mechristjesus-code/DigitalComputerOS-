@@ -26,8 +26,10 @@ test('reports owner-review readiness only when both prerequisites pass', () => {
   assert.deepEqual(result.blockers, []);
 });
 
-test('fails closed when ledger audit is absent or unhealthy', () => {
-  assert.equal(assessRecoveryReadiness({ backupVerification: verifiedBackup() }).status, 'blocked');
+test('fails closed for null, arrays, absent, or unhealthy audit inputs', () => {
+  for (const input of [null, [], {}, { backupVerification: verifiedBackup() }]) {
+    assert.equal(assessRecoveryReadiness(input).status, 'blocked');
+  }
   const badLedger = healthyLedger();
   badLedger.integrity = 'corrupt';
   const result = assessRecoveryReadiness({ ledgerAudit: badLedger, backupVerification: verifiedBackup() });
@@ -35,7 +37,7 @@ test('fails closed when ledger audit is absent or unhealthy', () => {
   assert.ok(result.blockers.includes('ledger_integrity_not_ok'));
 });
 
-test('blocks malformed records and invalid aggregate counts', () => {
+test('blocks malformed records, invalid counts, and inconsistent aggregates', () => {
   const malformed = healthyLedger();
   malformed.counts.malformed = 1;
   assert.ok(assessRecoveryReadiness({
@@ -47,6 +49,19 @@ test('blocks malformed records and invalid aggregate counts', () => {
   assert.ok(assessRecoveryReadiness({
     ledgerAudit: invalid, backupVerification: verifiedBackup()
   }).blockers.includes('ledger_counts_invalid'));
+
+  const inconsistent = healthyLedger();
+  inconsistent.counts.consumed = 7;
+  inconsistent.counts.pending = 2;
+  assert.ok(assessRecoveryReadiness({
+    ledgerAudit: inconsistent, backupVerification: verifiedBackup()
+  }).blockers.includes('ledger_counts_inconsistent'));
+
+  const outOfRange = healthyLedger();
+  outOfRange.counts.expired = 9;
+  assert.ok(assessRecoveryReadiness({
+    ledgerAudit: outOfRange, backupVerification: verifiedBackup()
+  }).blockers.includes('ledger_counts_inconsistent'));
 });
 
 test('fails closed when backup is missing, unverified, or improperly authorizing', () => {
@@ -58,6 +73,9 @@ test('fails closed when backup is missing, unverified, or improperly authorizing
 
   const unsafe = { ok: true, reasonCode: 'backup_metadata_verified', restoreAuthorized: true };
   assert.ok(assessRecoveryReadiness({ ledgerAudit: ledger, backupVerification: unsafe }).blockers.includes('backup_authorization_boundary_invalid'));
+  assert.equal(assessRecoveryReadiness({
+    ledgerAudit: ledger, backupVerification: []
+  }).status, 'blocked');
 });
 
 test('does not expose ledger details or backup metadata', () => {
@@ -72,7 +90,7 @@ test('does not expose ledger details or backup metadata', () => {
 });
 
 test('never authorizes or starts recovery on success or failure', () => {
-  for (const input of [{}, { ledgerAudit: healthyLedger(), backupVerification: verifiedBackup() }]) {
+  for (const input of [{}, null, { ledgerAudit: healthyLedger(), backupVerification: verifiedBackup() }]) {
     const result = assessRecoveryReadiness(input);
     assert.equal(result.restoreAuthorized, false);
     assert.equal(result.executionStarted, false);
