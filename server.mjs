@@ -16,6 +16,7 @@ import { createOpenClawHealthHandler } from './integrations/openclaw/server-inte
 import { createDeviceTrustRegistry } from './integrations/openclaw/device-trust-registry.mjs';
 import { createSqliteDeviceTrustStore } from './integrations/openclaw/sqlite-device-trust-store.mjs';
 import { createDeviceManagementHandlers } from './integrations/openclaw/device-management.mjs';
+import { createDeviceAuditStore } from './integrations/openclaw/device-audit-store.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(ROOT, 'public');
@@ -25,6 +26,8 @@ const DATA_DIR = path.resolve(process.env.DCOS_DATA_DIR || path.join(ROOT, 'data
 const TOKEN_FILE = path.join(DATA_DIR, 'access-token');
 const DEVICE_TRUST_DB = path.join(DATA_DIR, 'device-trust.sqlite');
 let deviceManagement = null;
+let deviceAudit = null;
+let deviceOwnerId = null;
 let deviceManagementError = 'Device management storage is not initialized.';
 let deviceToken = process.env.DCOS_ACCESS_TOKEN || '';
 const loginAttempts = new Map();
@@ -79,11 +82,12 @@ async function initializeDeviceManagement() {
     try { await (await import('node:fs/promises')).chmod(DEVICE_TRUST_DB, 0o600); } catch {}
     const store = createSqliteDeviceTrustStore(database);
     const registry = createDeviceTrustRegistry({ store });
-    const ownerId = createHash('sha256').update(sessionSigningKey()).digest('hex');
+    deviceAudit = createDeviceAuditStore(database);
+    deviceOwnerId = createHash('sha256').update(sessionSigningKey()).digest('hex');
     deviceManagement = createDeviceManagementHandlers({
       registry,
       resolveOwner: async (req) => validSession(req)
-        ? { role: 'owner', ownerId }
+        ? { role: 'owner', ownerId: deviceOwnerId }
         : null
     });
     deviceManagementError = '';
@@ -102,6 +106,11 @@ function deviceManagementRoute(action) {
     const result = action === 'list'
       ? await deviceManagement.list(req)
       : await deviceManagement[action](req, payload);
+    if (result.status >= 200 && result.status < 300 && deviceAudit) {
+      const eventType = action === 'list' ? 'inventory.viewed' : action === 'enroll' ? 'device.enrolled' : 'device.revoked';
+      try { deviceAudit.append({ ownerId: deviceOwnerId, eventType, deviceId: payload?.deviceId || null }); }
+      catch { return { __httpStatus: 503, ok: false, reasonCode: 'device_audit_unavailable', authenticated: false, executionAuthorized: false }; }
+    }
     return { __httpStatus: result.status, ...result.body };
   };
 }
@@ -112,6 +121,10 @@ const routes = new Map([
  ['GET /api/openclaw/devices', deviceManagementRoute('list')],
  ['POST /api/openclaw/devices/enroll', deviceManagementRoute('enroll')],
  ['POST /api/openclaw/devices/revoke', deviceManagementRoute('revoke')],
+ ['GET /api/openclaw/devices/audit', async (req) => {
+   if (!deviceAudit || !validSession(req)) return { __httpStatus: 503, ok: false, reasonCode: 'device_audit_unavailable' };
+   return { events: deviceAudit.list({ ownerId: deviceOwnerId, limit: 50 }) };
+ }],
  ['POST /api/auth/login', async (req) => { checkLoginRate(req); await ensureToken(); const { token } = await body(req); const a = Buffer.from(String(token || '')); const b = Buffer.from(deviceToken); if (a.length !== b.length || !timingSafeEqual(a, b)) throw Object.assign(new Error('Invalid device token.'), { status: 401 }); loginAttempts.delete(req.socket.remoteAddress || 'unknown'); const expires = String(Date.now() + 12 * 60 * 60 * 1000); const signed = createHmac('sha256', sessionSigningKey()).update(expires).digest('base64url'); return { sessionToken: `${signed}.${expires}` }; }],
 	 ['GET /api/state', getSnapshot],
 	 ['GET /api/capabilities', getCapabilities],
