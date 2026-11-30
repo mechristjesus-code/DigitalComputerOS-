@@ -1,7 +1,7 @@
 import http from 'node:http';
 import path from 'node:path';
 import { readFile, stat, mkdir, writeFile } from 'node:fs/promises';
-import { randomBytes, timingSafeEqual, createHmac } from 'node:crypto';
+import { randomBytes, timingSafeEqual, createHmac, createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { getSnapshot, getCapabilities, controlProcess, runSafeCommand, listFiles, readVirtualFile, writeVirtualFile, renameVirtualFile, deleteVirtualFile, exportBackup, previewBackup, importBackup, importBackupWithCheckpoint } from './lib/computer-core.mjs';
 import { getRuntimeDiagnostics, startupDiagnostics } from './lib/runtime-diagnostics.mjs';
@@ -13,6 +13,10 @@ import { createSnapshot, listSnapshots, readSnapshot, MAX_SNAPSHOTS } from './li
 import { loadPluginRegistry, projectPluginRegistry, findPlugin } from './lib/plugin-registry.mjs';
 import { validateConfirmedPluginRequest } from './lib/plugin-intents.mjs';
 import { createOpenClawHealthHandler } from './integrations/openclaw/server-integration.mjs';
+import { createDeviceTrustRegistry } from './integrations/openclaw/device-trust-registry.mjs';
+import { createSqliteDeviceTrustStore } from './integrations/openclaw/sqlite-device-trust-store.mjs';
+import { createDeviceManagementHandlers } from './integrations/openclaw/device-management.mjs';
+import { createDeviceAuditStore } from './integrations/openclaw/device-audit-store.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(ROOT, 'public');
@@ -20,6 +24,11 @@ const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '127.0.0.1';
 const DATA_DIR = path.resolve(process.env.DCOS_DATA_DIR || path.join(ROOT, 'data'));
 const TOKEN_FILE = path.join(DATA_DIR, 'access-token');
+const DEVICE_TRUST_DB = path.join(DATA_DIR, 'device-trust.sqlite');
+let deviceManagement = null;
+let deviceAudit = null;
+let deviceOwnerId = null;
+let deviceManagementError = 'Device management storage is not initialized.';
 let deviceToken = process.env.DCOS_ACCESS_TOKEN || '';
 const loginAttempts = new Map();
 const LOGIN_WINDOW_MS = 10 * 60 * 1000;
@@ -66,10 +75,56 @@ async function ensureToken() {
 }
 function sessionSigningKey() { return createHmac('sha256', deviceToken).update('digital-computer-os/session/v1').digest(); }
 function validSession(req) { const value = req.headers.authorization || ''; const match = value.match(/^Bearer ([A-Za-z0-9_-]+)\.([0-9]+)$/); if (!match) return false; const expected = createHmac('sha256', sessionSigningKey()).update(match[2]).digest('base64url'); const a = Buffer.from(match[1]); const b = Buffer.from(expected); if (a.length !== b.length || !timingSafeEqual(a, b)) return false; return Number(match[2]) > Date.now(); }
+async function initializeDeviceManagement() {
+  try {
+    const { DatabaseSync } = await import('node:sqlite');
+    const database = new DatabaseSync(DEVICE_TRUST_DB);
+    try { await (await import('node:fs/promises')).chmod(DEVICE_TRUST_DB, 0o600); } catch {}
+    const store = createSqliteDeviceTrustStore(database);
+    const registry = createDeviceTrustRegistry({ store });
+    deviceAudit = createDeviceAuditStore(database);
+    deviceOwnerId = createHash('sha256').update(sessionSigningKey()).digest('hex');
+    deviceManagement = createDeviceManagementHandlers({
+      registry,
+      resolveOwner: async (req) => validSession(req)
+        ? { role: 'owner', ownerId: deviceOwnerId }
+        : null
+    });
+    deviceManagementError = '';
+  } catch (error) {
+    deviceManagement = null;
+    deviceManagementError = error?.code === 'ERR_UNKNOWN_BUILTIN_MODULE'
+      ? 'This Node.js build does not provide node:sqlite. Upgrade to a supported Node.js release.'
+      : 'Durable device management is unavailable; storage initialization failed.';
+    console.error('Device management initialization failed:', error?.message || 'unknown error');
+  }
+}
+function deviceManagementRoute(action) {
+  return async (req) => {
+    if (!deviceManagement) return { __httpStatus: 503, ok: false, reasonCode: 'device_management_unavailable', message: deviceManagementError, authenticated: false, executionAuthorized: false };
+    const payload = action === 'list' ? null : await body(req);
+    const result = action === 'list'
+      ? await deviceManagement.list(req)
+      : await deviceManagement[action](req, payload);
+    if (result.status >= 200 && result.status < 300 && deviceAudit) {
+      const eventType = action === 'list' ? 'inventory.viewed' : action === 'enroll' ? 'device.enrolled' : 'device.revoked';
+      try { deviceAudit.append({ ownerId: deviceOwnerId, eventType, deviceId: payload?.deviceId || null }); }
+      catch { return { __httpStatus: 503, ok: false, reasonCode: 'device_audit_unavailable', authenticated: false, executionAuthorized: false }; }
+    }
+    return { __httpStatus: result.status, ...result.body };
+  };
+}
 function checkLoginRate(req) { const now = Date.now(); const key = req.socket.remoteAddress || 'unknown'; const current = loginAttempts.get(key); if (!current || now - current.startedAt > LOGIN_WINDOW_MS) { loginAttempts.set(key, { startedAt: now, count: 1 }); return; } if (current.count >= LOGIN_MAX_ATTEMPTS) throw Object.assign(new Error('Too many unlock attempts. Try again in a few minutes.'), { status: 429, retryAfter: Math.ceil((LOGIN_WINDOW_MS - (now - current.startedAt)) / 1000) }); current.count += 1; }
 const routes = new Map([
  ['GET /api/health', async () => ({ ok: true, service: 'Digital Computer OS', version: APP_VERSION, ...(await getCapabilities()) })],
  ['GET /api/openclaw/health', createOpenClawHealthHandler()],
+ ['GET /api/openclaw/devices', deviceManagementRoute('list')],
+ ['POST /api/openclaw/devices/enroll', deviceManagementRoute('enroll')],
+ ['POST /api/openclaw/devices/revoke', deviceManagementRoute('revoke')],
+ ['GET /api/openclaw/devices/audit', async (req) => {
+   if (!deviceAudit || !validSession(req)) return { __httpStatus: 503, ok: false, reasonCode: 'device_audit_unavailable' };
+   return { events: deviceAudit.list({ ownerId: deviceOwnerId, limit: 50 }) };
+ }],
  ['POST /api/auth/login', async (req) => { checkLoginRate(req); await ensureToken(); const { token } = await body(req); const a = Buffer.from(String(token || '')); const b = Buffer.from(deviceToken); if (a.length !== b.length || !timingSafeEqual(a, b)) throw Object.assign(new Error('Invalid device token.'), { status: 401 }); loginAttempts.delete(req.socket.remoteAddress || 'unknown'); const expires = String(Date.now() + 12 * 60 * 60 * 1000); const signed = createHmac('sha256', sessionSigningKey()).update(expires).digest('base64url'); return { sessionToken: `${signed}.${expires}` }; }],
 	 ['GET /api/state', getSnapshot],
 	 ['GET /api/capabilities', getCapabilities],
@@ -150,7 +205,7 @@ const server = http.createServer(async (req, res) => {
 		if (url.pathname.includes('..') || url.pathname.includes('\\')) return send(res, 400, { error: 'Invalid URL path.' });
 		if (url.pathname.startsWith('/api/') && !['GET /api/health', 'POST /api/auth/login'].includes(`${req.method} ${url.pathname}`)) { await ensureToken(); if (!validSession(req)) return send(res, 401, { error: 'Device access required. Unlock with your private local token.' }); }
   const handler = routes.get(`${req.method} ${url.pathname}`);
-  if (handler) { const data = await handler(req); return send(res, 200, data); }
+  if (handler) { const data = await handler(req); const status = Number.isInteger(data?.__httpStatus) ? data.__httpStatus : 200; if (data && Object.hasOwn(data, '__httpStatus')) delete data.__httpStatus; return send(res, status, data); }
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'Method not allowed.' });
   const relative = decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname);
   const target = path.resolve(PUBLIC, `.${relative}`);
@@ -168,6 +223,7 @@ try {
   console.warn(`Plugin registry unavailable: ${error.message}`);
 }
 await ensureToken();
+await initializeDeviceManagement();
 startupDiagnostics({ host: HOST, port: PORT });
 server.listen(PORT, HOST, () => console.log(`Digital Computer OS (${process.env.NODE_ENV || 'local'}) listening at http://${HOST}:${PORT}`));
 const shutdown = (signal) => { console.log(`Received ${signal}; shutting down cleanly.`); server.close(() => process.exit(0)); setTimeout(() => process.exit(1), 5000).unref(); };
