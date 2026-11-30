@@ -12,6 +12,7 @@ import { getHostDiagnostics } from './lib/host-diagnostics.mjs';
 import { createSnapshot, listSnapshots, readSnapshot, MAX_SNAPSHOTS } from './lib/snapshot-store.mjs';
 import { loadPluginRegistry, projectPluginRegistry, findPlugin } from './lib/plugin-registry.mjs';
 import { validateConfirmedPluginRequest } from './lib/plugin-intents.mjs';
+import { createOpenClawHealthHandler } from './integrations/openclaw/server-integration.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(ROOT, 'public');
@@ -68,6 +69,7 @@ function validSession(req) { const value = req.headers.authorization || ''; cons
 function checkLoginRate(req) { const now = Date.now(); const key = req.socket.remoteAddress || 'unknown'; const current = loginAttempts.get(key); if (!current || now - current.startedAt > LOGIN_WINDOW_MS) { loginAttempts.set(key, { startedAt: now, count: 1 }); return; } if (current.count >= LOGIN_MAX_ATTEMPTS) throw Object.assign(new Error('Too many unlock attempts. Try again in a few minutes.'), { status: 429, retryAfter: Math.ceil((LOGIN_WINDOW_MS - (now - current.startedAt)) / 1000) }); current.count += 1; }
 const routes = new Map([
  ['GET /api/health', async () => ({ ok: true, service: 'Digital Computer OS', version: APP_VERSION, ...(await getCapabilities()) })],
+ ['GET /api/openclaw/health', createOpenClawHealthHandler()],
  ['POST /api/auth/login', async (req) => { checkLoginRate(req); await ensureToken(); const { token } = await body(req); const a = Buffer.from(String(token || '')); const b = Buffer.from(deviceToken); if (a.length !== b.length || !timingSafeEqual(a, b)) throw Object.assign(new Error('Invalid device token.'), { status: 401 }); loginAttempts.delete(req.socket.remoteAddress || 'unknown'); const expires = String(Date.now() + 12 * 60 * 60 * 1000); const signed = createHmac('sha256', sessionSigningKey()).update(expires).digest('base64url'); return { sessionToken: `${signed}.${expires}` }; }],
 	 ['GET /api/state', getSnapshot],
 	 ['GET /api/capabilities', getCapabilities],
