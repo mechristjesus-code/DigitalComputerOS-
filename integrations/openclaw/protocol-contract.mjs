@@ -39,10 +39,10 @@ export function validateGatewayEndpoint(value) {
     return reject('endpoint_contains_forbidden_parts');
   }
   const local = url.hostname === 'localhost' || url.hostname === '127.0.0.1' || url.hostname === '[::1]';
-  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && local)) {
+  if (url.protocol !== 'wss:' && !(url.protocol === 'ws:' && local)) {
     return reject('endpoint_scheme_not_allowed');
   }
-  if (url.protocol === 'https:' && !url.hostname) return reject('invalid_endpoint');
+  if (!url.hostname) return reject('invalid_endpoint');
   return { valid: true, normalizedEndpoint: url.origin + url.pathname.replace(/\/$/, '') };
 }
 
