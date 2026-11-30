@@ -43,7 +43,7 @@ async function loadContext(kind){
   const refreshedAt=new Date().toLocaleString();
   if(kind==='simulated'){
    if(data.mode!=='simulated')throw new Error('Simulator source returned an unexpected data mode.');
-   const entries=[['CPU load',data.cpu?.utilizationPercent+'%'],['Memory load',data.memory?.utilizationPercent+'%'],['Virtual storage used',data.storage?.usedBytes+' bytes'],['Virtual files',data.fileCount],['Running processes',data.runningProcesses]];
+   const entries=[['CPU load',data.cpu?.utilizationPercent+'%'],['Memory load',data.memory?.utilizationPercent+'%'],['Virtual storage used',data.storage?.usedBytes+' bytes'],['Virtual files',data.storage?.virtualFileCount],['Running processes',data.processes?.running]];
    renderContext(target,'SIMULATED VIRTUAL COMPUTER · /api/resources',entries,refreshedAt);
   }else{
    if(data.mode!=='host')throw new Error('Host source returned an unexpected data mode.');
