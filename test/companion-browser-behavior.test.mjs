@@ -18,6 +18,7 @@ function makeElement() {
 }
 
 function boot({ recognition, startError, authorized = false } = {}) {
+  const requests = [];
   const elements = new Map();
   const document = {
     querySelector(selector) {
@@ -53,11 +54,19 @@ function boot({ recognition, startError, authorized = false } = {}) {
   const context = {
     document, window, navigator: { language: 'en-US' },
     sessionStorage: { getItem() { return authorized ? 'test-session-token' : null; }, removeItem() {} },
-    fetch: async () => ({ ok: true, status: 200, async json() { return { answer: 'ok' }; } }),
+    fetch: async (url) => {
+      requests.push(url);
+      const payload = url === '/api/resources'
+        ? { mode: 'simulated', cpu: { utilizationPercent: 12 }, memory: { utilizationPercent: 34 }, storage: { usedBytes: 2048, virtualFileCount: 7 }, processes: { running: 2 } }
+        : url === '/api/host/diagnostics'
+          ? { mode: 'host', runtime: { platform: 'linux', architecture: 'arm64', nodeVersion: 'v22.0.0' }, cpu: { logicalCores: 8 }, memory: { utilizationPercent: 41 }, uptimeSeconds: 3600 }
+          : { answer: 'ok' };
+      return { ok: true, status: 200, async json() { return payload; } };
+    },
     console
   };
   vm.runInNewContext(source, context, { filename: 'companion.js' });
-  return { elements, window };
+  return { elements, window, requests };
 }
 
 test('unsupported recognition leaves typed conversation available', () => {
@@ -115,4 +124,18 @@ test('assistant response moves avatar through speaking and returns to idle', asy
   assert.equal(window.speechSynthesis.lastUtterance.text, 'ok');
   window.speechSynthesis.lastUtterance.onend();
   assert.equal(elements.get('#companion-avatar').attributes['data-state'], 'idle');
+});
+
+test('system context endpoints are called only after explicit owner clicks', async () => {
+  const { elements, requests } = boot({ authorized: true });
+  assert.deepEqual(requests, []);
+  assert.equal(elements.get('#context-notice').textContent.includes('Not refreshed yet'), true);
+  await elements.get('#refresh-simulated-context').listeners.click();
+  assert.deepEqual(requests, ['/api/resources']);
+  assert.equal(elements.get('#simulated-context').children.some((node) => node.textContent.includes('SIMULATED VIRTUAL COMPUTER')), true);
+  assert.equal(elements.get('#simulated-context').children.some((node) => node.textContent.includes('12%')), true);
+  await elements.get('#refresh-host-context').listeners.click();
+  assert.deepEqual(requests, ['/api/resources', '/api/host/diagnostics']);
+  assert.equal(elements.get('#host-context').children.some((node) => node.textContent.includes('LIVE HOST RUNTIME')), true);
+  assert.equal(elements.get('#host-context').children.some((node) => node.textContent.includes('arm64')), true);
 });
